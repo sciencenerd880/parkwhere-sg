@@ -4,8 +4,9 @@ import { useState, useCallback } from "react"
 import { cn } from "@/lib/utils"
 import { useParkingStore } from "@/store/useParkingStore"
 import { getAvailabilityStatus } from "@/lib/carpark-utils"
+import { buildNavigationUrl } from "@/lib/navigation"
 import { AppleIcon, GoogleMapsIcon, WazeIcon } from "@/components/icons"
-import { Car, ChevronDown, ChevronLeft, Clock, Heart, MapPin, Navigation } from "lucide-react"
+import { Car, ChevronDown, ChevronLeft, Clock, CornerUpRight, Heart, MapPin, Navigation } from "lucide-react"
 import { trackEvent } from "@/lib/analytics"
 import HeartAnimation from "./HeartAnimation"
 import Odometer from "@/components/ui/Odometer"
@@ -57,19 +58,12 @@ export default function CarparkDetail() {
 
   const cp = selectedCarpark
   const status = getAvailabilityStatus(cp.lotsAvailable)
+  const isMallRatesOnly = status === "unknown" && Boolean(cp.isMall)
   const isFav = favorites.includes(cp.carparkNo)
   const isParkedHere = parkedCar?.carparkNo === cp.carparkNo
 
   const handleNavigate = (app: "google" | "apple" | "waze") => {
-    const { lat, lng } = cp
-    let url = ""
-    if (app === "google") {
-      url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-    } else if (app === "apple") {
-      url = `https://maps.apple.com/?daddr=${lat},${lng}`
-    } else if (app === "waze") {
-      url = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
-    }
+    const url = buildNavigationUrl(cp, app)
     trackEvent("navigate_clicked", {
       carparkNo: cp.carparkNo,
       agency: cp.agency,
@@ -111,6 +105,13 @@ export default function CarparkDetail() {
         {cp.address}
       </h2>
 
+      {cp.entranceLabel && (
+        <p className="text-[11px] font-medium text-[#007AFF] mt-1 flex items-center gap-1 leading-snug">
+          <CornerUpRight className="h-3 w-3 shrink-0" />
+          <span>{cp.entranceLabel}</span>
+        </p>
+      )}
+
       {cp.lastUpdated && (
         <p className="text-[10px] font-medium text-neutral-400 mt-0.5 flex items-center gap-1.5">
           <Clock className="h-3 w-3" />
@@ -122,22 +123,28 @@ export default function CarparkDetail() {
       <div className="mt-2.5 p-3 rounded-xl bg-neutral-50/80 border border-neutral-100 flex items-center justify-between">
         <div>
           <span className="text-[10px] font-semibold text-neutral-400 block mb-0.5">
-            Available Lots
+            {isMallRatesOnly ? "Live Availability" : "Available Lots"}
           </span>
-          <div className="flex items-baseline gap-1.5">
-            <Odometer
-              value={cp.lotsAvailable}
-              className={cn(
-                "text-[28px] leading-none font-bold tracking-tight",
-                statusColor[status],
+          {isMallRatesOnly ? (
+            <div className="text-[13px] font-semibold tracking-tight text-neutral-700">
+              Not published by LTA
+            </div>
+          ) : (
+            <div className="flex items-baseline gap-1.5">
+              <Odometer
+                value={cp.lotsAvailable}
+                className={cn(
+                  "text-[28px] leading-none font-bold tracking-tight",
+                  statusColor[status],
+                )}
+              />
+              {cp.totalLots !== null && (
+                <span className="text-[12px] font-medium text-neutral-400">
+                  / {cp.totalLots} total
+                </span>
               )}
-            />
-            {cp.totalLots !== null && (
-              <span className="text-[12px] font-medium text-neutral-400">
-                / {cp.totalLots} total
-              </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="text-right">
@@ -147,7 +154,8 @@ export default function CarparkDetail() {
               status === "healthy" && "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20",
               (status === "limited" || status === "very_limited") && "bg-amber-500/10 text-amber-700 border border-amber-500/20",
               status === "full" && "bg-rose-500/10 text-rose-700 border border-rose-500/20",
-              status === "unknown" && "bg-neutral-100 text-neutral-500",
+              isMallRatesOnly && "bg-indigo-500/10 text-indigo-700 border border-indigo-500/20",
+              status === "unknown" && !isMallRatesOnly && "bg-neutral-100 text-neutral-500",
             )}
           >
             <span
@@ -156,10 +164,19 @@ export default function CarparkDetail() {
                 status === "healthy" && "bg-emerald-500",
                 (status === "limited" || status === "very_limited") && "bg-amber-500",
                 status === "full" && "bg-rose-500",
-                status === "unknown" && "bg-neutral-400",
+                isMallRatesOnly && "bg-indigo-500",
+                status === "unknown" && !isMallRatesOnly && "bg-neutral-400",
               )}
             />
-            {status === "healthy" ? "Available" : (status === "limited" || status === "very_limited") ? "Filling Fast" : status === "full" ? "Full" : "Unknown"}
+            {status === "healthy"
+              ? "Available"
+              : status === "limited" || status === "very_limited"
+                ? "Filling Fast"
+                : status === "full"
+                  ? "Full"
+                  : isMallRatesOnly
+                    ? "Rates & Entrance"
+                    : "Unknown"}
           </span>
         </div>
       </div>

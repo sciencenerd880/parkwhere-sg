@@ -38,6 +38,9 @@ export interface CarparkWithDistance {
   rateBreakdown?: string[]
   isMall?: boolean
   mallName?: string
+  mallId?: string
+  entranceLabel?: string
+  hasEntrancePin?: boolean
   remarks?: string
   savingsVsNearbyMall?: number | null
 }

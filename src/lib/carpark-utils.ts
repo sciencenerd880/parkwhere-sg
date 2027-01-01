@@ -1,6 +1,6 @@
 import type { AvailabilityStatus, CarparkWithDistance, LtaCarpark } from "@/types"
 import { haversineDistance } from "./haversine"
-import { calculateParkingFee } from "./rate-engine"
+import { calculateParkingFee, getAllMalls, matchMall } from "./rate-engine"
 
 export const SEARCH_RADIUS_KM = 1
 export const MAX_RESULTS = 10
@@ -40,7 +40,9 @@ export function enrichCarparksWithRates(
       rateSummary: feeResult.rateSummary,
       rateBreakdown: feeResult.breakdown,
       isMall: feeResult.isMall,
-      mallName: feeResult.mallName,
+      mallName: feeResult.mallName ?? cp.mallName,
+      mallId: feeResult.mallId ?? cp.mallId,
+      entranceLabel: cp.entranceLabel ?? feeResult.entranceLabel,
       remarks: feeResult.remarks,
     }
   })
@@ -72,27 +74,80 @@ export function mapToCarparkWithDistance(
   arrivalDate: Date = new Date(),
   durationMinutes: number = 120,
 ): CarparkWithDistance[] {
-  const withDistance = ltaCarparks
-    .map((cp) => ({
-      cp,
-      dist: haversineDistance(destLat, destLng, cp.lat, cp.lng),
-    }))
-    .filter((x) => x.dist <= SEARCH_RADIUS_KM)
-    .sort((a, b) => a.dist - b.dist)
+  const matchedMallIds = new Set<string>()
+  const combined: CarparkWithDistance[] = []
+
+  // 1. Map LTA carparks within radius, upgrading matched malls to verified carpark entrance pins
+  for (const cp of ltaCarparks) {
+    const mall = matchMall(cp.development, cp.carParkId)
+    const hasEntranceOverride =
+      mall?.entranceLat !== undefined && mall?.entranceLng !== undefined
+
+    const lat = hasEntranceOverride ? mall.entranceLat! : cp.lat
+    const lng = hasEntranceOverride ? mall.entranceLng! : cp.lng
+    const dist = haversineDistance(destLat, destLng, lat, lng)
+
+    if (dist > SEARCH_RADIUS_KM) continue
+
+    if (mall) {
+      matchedMallIds.add(mall.id)
+    }
+
+    combined.push({
+      carparkNo: cp.carParkId,
+      address: cp.development,
+      lat,
+      lng,
+      agency: cp.agency,
+      distance: dist,
+      lotsAvailable: cp.availableLots,
+      totalLots: null,
+      lastUpdated: null,
+      availabilityStatus: getAvailabilityStatus(cp.availableLots),
+      isMall: Boolean(mall),
+      mallName: mall?.name,
+      mallId: mall?.id,
+      entranceLabel: mall?.entranceLabel,
+      hasEntrancePin: hasEntranceOverride,
+    })
+  }
+
+  // 2. Synthesize curated malls within radius that are not published in LTA's live feed
+  //    (e.g., i12 Katong, Jewel Changi Airport, Parkway Parade, Pasir Ris Mall, etc.)
+  for (const mall of getAllMalls()) {
+    if (matchedMallIds.has(mall.id)) continue
+    if (mall.entranceLat === undefined || mall.entranceLng === undefined) continue
+
+    const dist = haversineDistance(
+      destLat,
+      destLng,
+      mall.entranceLat,
+      mall.entranceLng,
+    )
+    if (dist > SEARCH_RADIUS_KM) continue
+
+    combined.push({
+      carparkNo: `MALL_${mall.id}`,
+      address: `${mall.name} Car Park`,
+      lat: mall.entranceLat,
+      lng: mall.entranceLng,
+      agency: "Mall",
+      distance: dist,
+      lotsAvailable: null,
+      totalLots: null,
+      lastUpdated: null,
+      availabilityStatus: "unknown",
+      isMall: true,
+      mallName: mall.name,
+      mallId: mall.id,
+      entranceLabel: mall.entranceLabel,
+      hasEntrancePin: true,
+    })
+  }
+
+  const nearest = combined
+    .sort((a, b) => a.distance - b.distance)
     .slice(0, MAX_RESULTS)
 
-  const mapped: CarparkWithDistance[] = withDistance.map(({ cp, dist }) => ({
-    carparkNo: cp.carParkId,
-    address: cp.development,
-    lat: cp.lat,
-    lng: cp.lng,
-    agency: cp.agency,
-    distance: dist,
-    lotsAvailable: cp.availableLots,
-    totalLots: null,
-    lastUpdated: null,
-    availabilityStatus: getAvailabilityStatus(cp.availableLots),
-  }))
-
-  return enrichCarparksWithRates(mapped, arrivalDate, durationMinutes)
+  return enrichCarparksWithRates(nearest, arrivalDate, durationMinutes)
 }
