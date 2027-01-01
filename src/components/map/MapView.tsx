@@ -289,9 +289,17 @@ export default function MapView({ drawerExpanded = false }: { drawerExpanded?: b
 
       const isSelected = cp.carparkNo === selectedCarpark?.carparkNo
       const status = getAvailabilityStatus(cp.lotsAvailable)
-      const isUnknown = status === "unknown"
-      const c = STATUS_MUTED[status]
-      const labelText = cp.lotsAvailable !== null ? String(cp.lotsAvailable) : ""
+      const isMallRatesOnly = status === "unknown" && Boolean(cp.isMall)
+      const isUnknown = status === "unknown" && !isMallRatesOnly
+      const c = isMallRatesOnly
+        ? { bg: "#5856D6", shadow: "rgba(88, 86, 214, 0.4)" }
+        : STATUS_MUTED[status]
+      const labelText =
+        cp.lotsAvailable !== null
+          ? String(cp.lotsAvailable)
+          : isMallRatesOnly
+            ? "P"
+            : ""
       
       const span = el.querySelector(".marker-label") as HTMLElement
       const shimmer = el.querySelector(".marker-shimmer") as HTMLElement
@@ -312,7 +320,7 @@ export default function MapView({ drawerExpanded = false }: { drawerExpanded?: b
         el.style.minWidth = "38px"
         el.style.height = "38px"
         el.style.padding = "0"
-        span.style.fontSize = isUnknown ? "0px" : labelText.length >= 3 ? "11px" : "13px"
+        span.style.fontSize = isUnknown ? "0px" : isMallRatesOnly ? "14px" : labelText.length >= 3 ? "11px" : "13px"
         span.style.color = "white"
         shimmer.classList.add("animate-shimmer")
         shimmer.classList.remove("opacity-0")
@@ -337,7 +345,7 @@ export default function MapView({ drawerExpanded = false }: { drawerExpanded?: b
         el.style.minWidth = "28px"
         el.style.height = "28px"
         el.style.padding = "0"
-        span.style.fontSize = isUnknown ? "0px" : labelText.length >= 3 ? "9px" : "10px"
+        span.style.fontSize = isUnknown ? "0px" : isMallRatesOnly ? "11px" : labelText.length >= 3 ? "9px" : "10px"
         span.style.color = "white"
         shimmer.classList.remove("animate-shimmer")
         shimmer.classList.add("opacity-0")

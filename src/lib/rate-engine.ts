@@ -1,26 +1,7 @@
 import { mallRatesData } from "@/data/mall-rates"
+import type { MallRateConfig, TimeBandRate } from "@/data/mall-types"
 
-export interface TimeBandRate {
-  start: string // "HH:mm"
-  end: string // "HH:mm"
-  firstHour?: number
-  firstTwoHours?: number
-  firstFourHours?: number
-  subsequentHalfHour?: number
-  perEntry?: number
-  maxCap?: number
-}
-
-export interface MallRateConfig {
-  id: string
-  keywords: string[]
-  name: string
-  gracePeriodMins?: number
-  weekday: TimeBandRate[]
-  saturday: TimeBandRate[]
-  sundayAndPh: TimeBandRate[]
-  remarks?: string
-}
+export type { MallRateConfig, TimeBandRate }
 
 export interface RateCalculationResult {
   estimatedCost: number
@@ -30,10 +11,16 @@ export interface RateCalculationResult {
   gracePeriodMins: number
   isMall: boolean
   mallName?: string
+  mallId?: string
+  entranceLabel?: string
   remarks?: string
 }
 
-const MALL_DATABASE: MallRateConfig[] = mallRatesData as unknown as MallRateConfig[]
+const MALL_DATABASE: MallRateConfig[] = mallRatesData
+
+export function getAllMalls(): MallRateConfig[] {
+  return MALL_DATABASE
+}
 
 // Known central area postal / keywords for HDB & URA
 const CENTRAL_AREA_KEYWORDS = [
@@ -67,6 +54,13 @@ export function matchMall(
   address: string,
   carparkNo: string,
 ): MallRateConfig | null {
+  const upperNo = carparkNo.toUpperCase()
+  if (upperNo.startsWith("MALL_")) {
+    const id = upperNo.slice(5)
+    const byId = MALL_DATABASE.find((m) => m.id.toUpperCase() === id)
+    if (byId) return byId
+  }
+
   const text = `${address} ${carparkNo}`.toUpperCase()
   for (const mall of MALL_DATABASE) {
     if (mall.keywords.some((kw) => text.includes(kw.toUpperCase()))) {
@@ -125,6 +119,8 @@ function calculateMallFee(
       gracePeriodMins: grace,
       isMall: true,
       mallName: mall.name,
+      mallId: mall.id,
+      entranceLabel: mall.entranceLabel,
       remarks: mall.remarks,
     }
   }
@@ -177,6 +173,8 @@ function calculateMallFee(
       gracePeriodMins: grace,
       isMall: true,
       mallName: mall.name,
+      mallId: mall.id,
+      entranceLabel: mall.entranceLabel,
       remarks: mall.remarks,
     }
   }
@@ -187,8 +185,19 @@ function calculateMallFee(
   if (matchedBand.perEntry !== undefined) {
     totalCost = matchedBand.perEntry
     breakdown.push(
-      `${dayLabel} (${matchedBand.start}–${matchedBand.end}) Per entry: $${matchedBand.perEntry.toFixed(2)}`,
+      matchedBand.perEntry === 0
+        ? `${dayLabel} (${matchedBand.start}–${matchedBand.end}) Free parking`
+        : `${dayLabel} (${matchedBand.start}–${matchedBand.end}) Per entry: $${matchedBand.perEntry.toFixed(2)}`,
     )
+  } else if (matchedBand.perMinute !== undefined) {
+    totalCost = durationMinutes * matchedBand.perMinute
+    breakdown.push(
+      `${durationMinutes} mins × $${matchedBand.perMinute.toFixed(3).replace(/0$/, "")}/min: $${totalCost.toFixed(2)}`,
+    )
+    if (matchedBand.maxCap !== undefined && totalCost > matchedBand.maxCap) {
+      totalCost = matchedBand.maxCap
+      breakdown.push(`Daily maximum cap applied: $${matchedBand.maxCap.toFixed(2)}`)
+    }
   } else {
     let remainingMinutes = durationMinutes
 
@@ -207,9 +216,21 @@ function calculateMallFee(
       const blockUsed = Math.min(60, remainingMinutes)
       breakdown.push(`1st hour: $${matchedBand.firstHour.toFixed(2)}`)
       remainingMinutes -= blockUsed
+    } else if (matchedBand.firstHalfHour !== undefined) {
+      totalCost += matchedBand.firstHalfHour
+      const blockUsed = Math.min(30, remainingMinutes)
+      breakdown.push(`1st 30 mins: $${matchedBand.firstHalfHour.toFixed(2)}`)
+      remainingMinutes -= blockUsed
     }
 
-    if (remainingMinutes > 0 && matchedBand.subsequentHalfHour !== undefined) {
+    if (remainingMinutes > 0 && matchedBand.subsequentQuarterHour !== undefined) {
+      const quarterBlocks = Math.ceil(remainingMinutes / 15)
+      const subCost = quarterBlocks * matchedBand.subsequentQuarterHour
+      totalCost += subCost
+      breakdown.push(
+        `Subsequent ${quarterBlocks * 15} mins (${quarterBlocks} × $${matchedBand.subsequentQuarterHour.toFixed(2)}): $${subCost.toFixed(2)}`,
+      )
+    } else if (remainingMinutes > 0 && matchedBand.subsequentHalfHour !== undefined) {
       const halfHourBlocks = Math.ceil(remainingMinutes / 30)
       const subCost = halfHourBlocks * matchedBand.subsequentHalfHour
       totalCost += subCost
@@ -226,12 +247,20 @@ function calculateMallFee(
 
   const rateSummary =
     matchedBand.perEntry !== undefined
-      ? `$${matchedBand.perEntry.toFixed(2)}/entry`
-      : matchedBand.firstHour !== undefined
-        ? `$${matchedBand.firstHour.toFixed(2)} 1st hr`
-        : matchedBand.firstTwoHours !== undefined
-          ? `$${matchedBand.firstTwoHours.toFixed(2)} 1st 2h`
-          : `$${totalCost.toFixed(2)}`
+      ? matchedBand.perEntry === 0
+        ? "Free parking"
+        : `$${matchedBand.perEntry.toFixed(2)}/entry`
+      : matchedBand.perMinute !== undefined
+        ? `$${(matchedBand.perMinute * 60).toFixed(2)}/hr`
+        : matchedBand.firstHour !== undefined
+          ? `$${matchedBand.firstHour.toFixed(2)} 1st hr`
+          : matchedBand.firstTwoHours !== undefined
+            ? `$${matchedBand.firstTwoHours.toFixed(2)} 1st 2h`
+            : matchedBand.firstHalfHour !== undefined
+              ? `$${matchedBand.firstHalfHour.toFixed(2)} 1st 30m`
+              : matchedBand.subsequentHalfHour !== undefined
+                ? `$${matchedBand.subsequentHalfHour.toFixed(2)}/30m`
+                : `$${totalCost.toFixed(2)}`
 
   return {
     estimatedCost: Number(totalCost.toFixed(2)),
@@ -241,6 +270,8 @@ function calculateMallFee(
     gracePeriodMins: grace,
     isMall: true,
     mallName: mall.name,
+    mallId: mall.id,
+    entranceLabel: mall.entranceLabel,
     remarks: mall.remarks,
   }
 }

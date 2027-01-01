@@ -55,7 +55,15 @@ export default function CarparkCard({
   index = 0,
 }: CarparkCardProps) {
   const status = getAvailabilityStatus(carpark.lotsAvailable)
-  const config = statusConfig[status]
+  const isMallRatesOnly = status === "unknown" && Boolean(carpark.isMall)
+  const config = isMallRatesOnly
+    ? {
+        label: "Rates only",
+        badge: "bg-indigo-500/10 text-indigo-700 border border-indigo-500/20",
+        text: "text-indigo-700",
+        dot: "bg-indigo-500",
+      }
+    : statusConfig[status]
 
   return (
     <button
@@ -75,6 +83,12 @@ export default function CarparkCard({
             {carpark.address}
           </h3>
         </div>
+
+        {carpark.entranceLabel && (
+          <p className="text-[11px] font-medium text-neutral-500 truncate mt-0.5 leading-tight">
+            {carpark.entranceLabel}
+          </p>
+        )}
 
         {/* Clean, de-cluttered metadata row: Agency, Distance, and Savings */}
         <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -104,7 +118,11 @@ export default function CarparkCard({
         >
           <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", config.dot)} />
           <span>
-            {carpark.lotsAvailable !== null ? `${carpark.lotsAvailable} lots` : "—"}
+            {carpark.lotsAvailable !== null
+              ? `${carpark.lotsAvailable} lots`
+              : isMallRatesOnly
+                ? "Rates only"
+                : "—"}
           </span>
         </div>
 

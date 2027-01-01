@@ -13,6 +13,22 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-01 — Mall Carpark Entrance Pinning & East-to-North Catalog Expansion (104 Malls)
+
+- **Symptom:** Searching for major shopping malls (e.g., Bedok Mall, Jewel Changi Airport, VivoCity) pinned the mall's building centroid rather than its actual carpark gantry/entrance, and malls not published in LTA DataMall's live feed (e.g., i12 Katong, Parkway Parade, Pasir Ris Mall, Sengkang Grand Mall, AMK Hub) did not appear with carpark pins or rates at all.
+- **Root Cause:** `mapToCarparkWithDistance` in `src/lib/carpark-utils.ts` relied exclusively on LTA DataMall's live lot feed coordinates (often building centroids) and only enriched malls present in that feed (~37 malls); navigation deep links in `src/components/carpark/CarparkDetail.tsx` passed raw `lat,lng` instead of carpark-targeted POIs/labels.
+- **Fix:**
+  - Split mall tariff & entrance metadata into modular regional files (`src/data/mall-types.ts`, `src/data/malls-east.ts`, `src/data/malls-northeast.ts`, `src/data/malls-north.ts`, and `src/data/mall-rates.ts`), expanding coverage from 37 to **104 malls** across Singapore (covering East → North-East → North malls plus all existing Central/West/South malls) with verified 2026 rates, WGS84 carpark entrance coordinates (`entranceLat`/`entranceLng`), and human-readable road hints (`entranceLabel`).
+  - Extended `src/lib/rate-engine.ts` to support `firstHalfHour`, `subsequentQuarterHour`, and `perMinute` tariff bands alongside `MALL_<id>` matching.
+  - Updated `src/lib/carpark-utils.ts` to override LTA mall coordinates with verified entrance pins (deduplicated via `matchedMallIds`) and synthesize curated non-LTA malls within 1 km (`lotsAvailable: null`, `agency: "Mall"`).
+  - Added `src/lib/navigation.ts` (`buildNavigationUrl`) so Google Maps routes malls to `<Mall> Car Park, Singapore` (snapping to Google's native "P" POI), while Waze and Apple Maps receive verified entrance coordinates + carpark name labels.
+  - Updated `MapView.tsx`, `CarparkCard.tsx`, and `CarparkDetail.tsx` to render iOS System Indigo (`#5856D6`) `"P"` pins, `"Rates only"` badges, `"Not published by LTA"` detail states, and entrance road hints.
+  - Added 14 unit tests in `tests/unit/mall-entrances.spec.ts` validating all 104 malls, entrance overrides, synthesis, deduplication, rate math, and deep links.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 lint/type errors, 7 test files, 99/99 tests passed).
+- **Lesson:** Never depend solely on LTA's live availability feed to represent mall carparks—curate verified carpark entrance coordinates and tariffs as a first-class layer that upgrades LTA centroids when live lots exist and gracefully synthesizes `"Rates only"` carpark pins when LTA omits the mall.
+
+---
+
 ## 2026-10-18 — Loop Engineering Setup: Tiered Verification Gate, GitHub Actions CI & PR Harness
 
 - **Symptom:** Without automated continuous integration or pull request workflows, code pushed to the repository had no remote objective verification gate before triggering live Vercel deployments, creating risk of undetected regression cascades in agent-driven workflows.
