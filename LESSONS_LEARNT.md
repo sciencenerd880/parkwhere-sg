@@ -13,6 +13,20 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — Destination Search Recovery: Instant Local Mall Index + `/api/search` Nominatim Fallback
+
+- **Symptom:** Typing any destination (e.g., `"i12 Katong"`, `"Bedok Mall"`, `"ION"`, `"428802"`) into the search bar on `https://parkwhere-sg.vercel.app/` produced no autocomplete dropdown and no results on submit.
+- **Root Cause:** `searchDestination()` in `src/lib/onemap.ts` called `https://www.onemap.gov.sg/api/common/elastic/search` directly from the browser without an `Authorization` token; OneMap returned `401 Unauthorized`, and `useDestinationSearch` silently swallowed the error and cleared suggestions.
+- **Fix:**
+  - Added `src/lib/mall-search.ts` (`searchLocalMalls`, `mergeSearchResults`) to instantaneously match all 104+ curated malls by name, keyword, address, or postal code with 0ms latency using verified carpark entrance coordinates.
+  - Added server-side `src/app/api/search/route.ts` (rate-limited) that queries OneMap first (supporting optional `ONEMAP_API_TOKEN`) and automatically falls back to Singapore-scoped OpenStreetMap Nominatim when OneMap returns 401 or fails.
+  - Updated `src/lib/onemap.ts` and `src/hooks/useDestinationSearch.ts` to show instant local mall matches immediately and merge debounced `/api/search` results with stale-request protection.
+  - Added 7 unit tests in `tests/unit/destination-search.spec.ts`.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 8 test files, 106/106 tests passed).
+- **Lesson:** Never call third-party geocoders that require rotating auth tokens directly from client components without a local catalog match and a server-side fallback proxy.
+
+---
+
 ## 2027-01-01 — Mall Carpark Entrance Pinning & East-to-North Catalog Expansion (104 Malls)
 
 - **Symptom:** Searching for major shopping malls (e.g., Bedok Mall, Jewel Changi Airport, VivoCity) pinned the mall's building centroid rather than its actual carpark gantry/entrance, and malls not published in LTA DataMall's live feed (e.g., i12 Katong, Parkway Parade, Pasir Ris Mall, Sengkang Grand Mall, AMK Hub) did not appear with carpark pins or rates at all.

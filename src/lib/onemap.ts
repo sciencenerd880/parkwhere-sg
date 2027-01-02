@@ -1,25 +1,17 @@
 import type { OneMapSearchResult } from "@/types"
 
-const ONEMAP_SEARCH_URL = "https://www.onemap.gov.sg/api/common/elastic/search"
 const ONEMAP_REVGEOCODE_URL = "https://www.onemap.gov.sg/api/public/revgeocode"
 
 export async function searchDestination(
   query: string,
 ): Promise<OneMapSearchResult[]> {
-  const url = `${ONEMAP_SEARCH_URL}?searchVal=${encodeURIComponent(query)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`
-
-  const res = await fetch(url)
-  if (!res.ok) throw new Error("OneMap search failed")
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
+  if (!res.ok) throw new Error("Destination search failed")
 
   const data = await res.json()
-  if (!data.results) return []
+  if (!Array.isArray(data?.results)) return []
 
-  return data.results.map((r: Record<string, string>) => ({
-    lat: parseFloat(r.LATITUDE),
-    lng: parseFloat(r.LONGITUDE),
-    name: r.BUILDING || r.ROAD_NAME || r.BLK_NO || "",
-    address: r.ADDRESS,
-  }))
+  return data.results as OneMapSearchResult[]
 }
 
 export async function reverseGeocode(
