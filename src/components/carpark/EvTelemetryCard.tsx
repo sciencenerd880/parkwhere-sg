@@ -8,6 +8,7 @@ import { ChevronDown, Zap } from "lucide-react"
 
 interface EvTelemetryCardProps {
   ev: EvChargingInfo
+  embedded?: boolean
 }
 
 /**
@@ -34,7 +35,7 @@ function StallDots({ available, total }: { available: number; total: number }) {
   )
 }
 
-export default function EvTelemetryCard({ ev }: EvTelemetryCardProps) {
+export default function EvTelemetryCard({ ev, embedded = false }: EvTelemetryCardProps) {
   const [selectedOperator, setSelectedOperator] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
 
@@ -60,7 +61,7 @@ export default function EvTelemetryCard({ ev }: EvTelemetryCardProps) {
   const hiddenCount = filteredConnectors.length - visibleConnectors.length
 
   return (
-    <div className="pt-3 mt-3 border-t border-neutral-100">
+    <div className={cn(!embedded && "pt-3 mt-3 border-t border-neutral-100")}>
       {/* Single-line Header (never wraps at 390px) */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
