@@ -105,16 +105,21 @@ export default function ParkingTimeControls() {
   const activeDayOption = DAY_TYPE_OPTIONS.find((d) => d.value === dayTypeOverride)
   const isScheduleCustomized = Boolean(arrivalTime) || dayTypeOverride !== "auto"
 
+  const shortDuration =
+    parkingDurationMinutes % 60 === 0
+      ? `${parkingDurationMinutes / 60}h`
+      : `${Math.floor(parkingDurationMinutes / 60)}h ${parkingDurationMinutes % 60}m`
+
   return (
-    <div ref={containerRef} className="relative mt-2 z-20 animate-card-enter">
+    <div ref={containerRef} className="relative mt-1.5 md:mt-2 z-20 animate-card-enter">
       {/* Pill and Chips Trigger Container */}
       <div className="flex items-center gap-1.5 w-full">
-        {/* Primary Schedule Trigger Pill */}
+        {/* Primary Schedule Trigger Pill (shows duration inline on mobile; desktop keeps quick chips) */}
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           className={cn(
-            "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-tight transition-all active:scale-95 shadow-xs border select-none",
+            "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold tracking-tight transition-all active:scale-95 shadow-xs border select-none",
             isOpen || isScheduleCustomized
               ? "bg-neutral-900 text-white border-neutral-900"
               : "bg-white/95 backdrop-blur-xl text-neutral-800 border-neutral-200/80 hover:bg-neutral-100",
@@ -129,6 +134,7 @@ export default function ParkingTimeControls() {
           <span>
             {activeDayOption?.shortLabel ? `${activeDayOption.shortLabel} · ` : ""}
             {arrivalTime ? formatTimeString(effectiveArrivalDate) : "Now"}
+            <span className="md:hidden"> · {shortDuration}</span>
           </span>
           <ChevronDown
             className={cn(
@@ -138,8 +144,8 @@ export default function ParkingTimeControls() {
           />
         </button>
 
-        {/* Quick Chips Row */}
-        <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
+        {/* Quick Chips Row (Desktop only — mobile taps the compact 'Now · 2h' pill to open presets) */}
+        <div className="hidden md:flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
           {PRESET_DURATIONS.map((item) => {
             const isSelected = parkingDurationMinutes === item.value
             return (
@@ -148,7 +154,7 @@ export default function ParkingTimeControls() {
                 type="button"
                 onClick={() => setParkingDurationMinutes(item.value)}
                 className={cn(
-                  "shrink-0 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full text-[12px] font-semibold transition-all active:scale-95 border shadow-2xs",
+                  "shrink-0 px-3 py-2 rounded-full text-[12px] font-semibold transition-all active:scale-95 border shadow-2xs",
                   isSelected
                     ? "bg-[#007AFF] text-white border-[#007AFF]"
                     : "bg-white/95 backdrop-blur-md text-neutral-600 border-neutral-200/80 hover:bg-neutral-100 hover:text-neutral-900",

@@ -237,7 +237,7 @@ export default function Home() {
             <MapView drawerExpanded={drawerExpanded} />
           </div>
 
-          <div className="absolute top-0 left-0 right-0 z-30 bg-white/90 backdrop-blur-2xl md:bg-transparent border-b border-neutral-100 md:border-b-0 px-4 py-3 md:p-0 md:top-4 md:left-4 md:right-auto md:w-[400px]">
+          <div className="absolute top-0 left-0 right-0 z-30 bg-white/90 backdrop-blur-2xl md:bg-transparent border-b border-neutral-100 md:border-b-0 px-4 py-2 md:p-0 md:top-4 md:left-4 md:right-auto md:w-[400px]">
             <SearchBar />
             <ParkingTimeControls />
             <LocationBanner />

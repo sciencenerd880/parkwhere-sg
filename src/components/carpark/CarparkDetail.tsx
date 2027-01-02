@@ -12,10 +12,12 @@ import {
   Car,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Clock,
   CornerUpRight,
   Heart,
   Navigation,
+  Zap,
 } from "lucide-react"
 import { trackEvent } from "@/lib/analytics"
 import HeartAnimation from "./HeartAnimation"
@@ -46,6 +48,25 @@ const statusAccent: Record<string, string> = {
   unknown: "text-neutral-500",
 }
 
+type DetailTab = "overview" | "rates" | "ev"
+
+function formatDurationShort(mins: number): string {
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  if (h > 0 && m > 0) return `${h}h ${m}m`
+  if (h > 0) return `${h}h`
+  return `${m}m`
+}
+
+function splitBreakdownLine(line: string): { label: string; value?: string } {
+  const idx = line.lastIndexOf(":")
+  if (idx === -1) return { label: line }
+  const label = line.slice(0, idx).trim()
+  const value = line.slice(idx + 1).trim()
+  if (!label || !value) return { label: line }
+  return { label, value }
+}
+
 export default function CarparkDetail() {
   const {
     selectedCarpark,
@@ -55,31 +76,31 @@ export default function CarparkDetail() {
     parkedCar,
     preferredNavApp,
     setPreferredNavApp,
+    parkingDurationMinutes,
     setIsParkedCaptureOpen,
     setIsParkedPassOpen,
   } = useParkingStore()
   const [navMenuForId, setNavMenuForId] = useState<string | null>(null)
   const [showHeartAnim, setShowHeartAnim] = useState(false)
-  const [rateDetailsForId, setRateDetailsForId] = useState<string | null>(null)
+  const [tabState, setTabState] = useState<{ id: string | null; tab: DetailTab }>({
+    id: null,
+    tab: "overview",
+  })
 
   const selectedId = selectedCarpark?.carparkNo ?? null
   const showNavMenu = selectedId !== null && navMenuForId === selectedId
-  const showRateDetails = selectedId !== null && rateDetailsForId === selectedId
+  const activeTab: DetailTab = tabState.id === selectedId ? tabState.tab : "overview"
 
-  const setShowNavMenu = useCallback(
-    (next: boolean | ((prev: boolean) => boolean)) => {
-      setNavMenuForId((prev) => {
-        const isOpen = selectedId !== null && prev === selectedId
-        const resolved = typeof next === "function" ? next(isOpen) : next
-        return resolved ? selectedId : null
-      })
+  const setActiveTab = useCallback(
+    (tab: DetailTab) => {
+      setTabState({ id: selectedId, tab })
     },
     [selectedId],
   )
 
-  const setShowRateDetails = useCallback(
+  const setShowNavMenu = useCallback(
     (next: boolean | ((prev: boolean) => boolean)) => {
-      setRateDetailsForId((prev) => {
+      setNavMenuForId((prev) => {
         const isOpen = selectedId !== null && prev === selectedId
         const resolved = typeof next === "function" ? next(isOpen) : next
         return resolved ? selectedId : null
@@ -116,6 +137,8 @@ export default function CarparkDetail() {
   const isFav = favorites.includes(cp.carparkNo)
   const isParkedHere = parkedCar?.carparkNo === cp.carparkNo
   const displayTitle = formatCarparkTitle(cp.address, cp.mallName)
+  const ev = cp.evCharging && cp.evCharging.totalLots > 0 ? cp.evCharging : null
+  const safeTab: DetailTab = activeTab === "ev" && !ev ? "overview" : activeTab
 
   const handleNavigate = (app: NavigationApp) => {
     setPreferredNavApp(app)
@@ -129,15 +152,12 @@ export default function CarparkDetail() {
     setShowNavMenu(false)
   }
 
-  const hasExtraRateDetails =
-    Boolean(cp.remarks) || (Boolean(cp.rateBreakdown) && (cp.rateBreakdown?.length ?? 0) > 0)
-
   return (
     <div className="bg-white border-b border-neutral-100 md:m-3 md:mb-0 md:rounded-2xl md:border md:border-neutral-200/80 md:shadow-[0_8px_30px_rgba(0,0,0,0.06)] animate-card-enter flex flex-col">
       {/* Main Scrollable Content */}
-      <div className="px-4 pt-3 pb-3">
+      <div className="px-4 pt-2.5 pb-3">
         {/* Top Row: Back + Distance + Bookmark */}
-        <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex items-center justify-between gap-2 mb-1">
           <button
             type="button"
             onClick={() => setSelectedCarpark(null)}
@@ -180,128 +200,237 @@ export default function CarparkDetail() {
           </div>
         </div>
 
-        {/* Title & Entrance Hint */}
-        <h2 className="text-[17px] font-bold tracking-tight text-neutral-900 leading-snug">
+        {/* Clean Title */}
+        <h2 className="text-[16.5px] font-bold tracking-tight text-neutral-900 leading-snug">
           {displayTitle}
         </h2>
 
-        {cp.entranceLabel && (
-          <p className="text-[12.5px] font-medium text-[#007AFF] mt-0.5 flex items-center gap-1 leading-snug">
-            <CornerUpRight className="h-3.5 w-3.5 shrink-0" />
-            <span>{cp.entranceLabel}</span>
-          </p>
-        )}
-
-        {/* Unified Single-Row Hero Metrics: Lots + Est. Cost (No Nested Boxes!) */}
-        <div className="mt-3 pt-3 border-t border-neutral-100 flex items-end justify-between gap-4">
-          {/* Left: Live Availability */}
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block mb-0.5">
-              {isMallRatesOnly ? "Availability" : "Lots Open"}
+        {/* Compact 3-Stat Glance Strip (Lots | Est. Cost | Grace/Rate) */}
+        <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-neutral-50/90 border border-neutral-100 px-3 py-2 tabular-nums">
+          <div className="min-w-0">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-neutral-400 block">
+              {isMallRatesOnly ? "Status" : "Lots Open"}
             </span>
             {isMallRatesOnly ? (
-              <span className="text-[14px] font-semibold text-neutral-500">
-                No live count
+              <span className="text-[13px] font-semibold text-neutral-500 block mt-0.5 truncate">
+                Rates only
               </span>
             ) : (
-              <div className="flex items-baseline gap-1.5 tabular-nums">
-                <span
-                  className={cn(
-                    "text-[26px] leading-none font-extrabold tracking-tight",
-                    statusAccent[status],
-                  )}
-                >
-                  {cp.lotsAvailable ?? "—"}
-                </span>
-                <span className="text-[11px] font-semibold text-neutral-400">
-                  {status === "full"
-                    ? "Full"
-                    : status === "limited" || status === "very_limited"
-                      ? "Filling fast"
-                      : "Available"}
-                </span>
-              </div>
+              <span
+                className={cn(
+                  "text-[17px] font-extrabold tracking-tight block leading-tight mt-0.5",
+                  statusAccent[status],
+                )}
+              >
+                {cp.lotsAvailable === 0 ? "Full" : (cp.lotsAvailable ?? "—")}
+              </span>
             )}
           </div>
 
-          {/* Right: Estimated Parking Fee */}
-          <div className="text-right">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block mb-0.5">
-              Est. Parking
+          <div className="min-w-0 border-l border-neutral-200/70 pl-2.5">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-neutral-400 block">
+              Est. ({formatDurationShort(parkingDurationMinutes)})
             </span>
             {cp.rateUnverified ? (
-              <span className="text-[13px] font-semibold text-neutral-400">
-                Rates unverified
+              <span className="text-[12.5px] font-semibold text-neutral-400 block mt-0.5">
+                Unverified
               </span>
             ) : (
-              <div className="flex items-baseline justify-end gap-1.5 tabular-nums">
-                <span className="text-[22px] leading-none font-extrabold tracking-tight text-neutral-900">
-                  {cp.estimatedCost === 0 ? (
-                    <span className="text-emerald-600">Free</span>
-                  ) : cp.estimatedCost !== null && cp.estimatedCost !== undefined ? (
-                    `$${cp.estimatedCost.toFixed(2)}`
-                  ) : (
-                    "—"
-                  )}
-                </span>
-              </div>
+              <span className="text-[17px] font-extrabold tracking-tight text-neutral-900 block leading-tight mt-0.5">
+                {cp.estimatedCost === 0 ? (
+                  <span className="text-emerald-600">Free</span>
+                ) : cp.estimatedCost !== null && cp.estimatedCost !== undefined ? (
+                  `$${cp.estimatedCost.toFixed(2)}`
+                ) : (
+                  "—"
+                )}
+              </span>
             )}
+          </div>
+
+          <div className="min-w-0 border-l border-neutral-200/70 pl-2.5">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-neutral-400 block">
+              {cp.gracePeriodMins ? "Grace" : "Rate"}
+            </span>
+            <span className="text-[13px] font-bold text-neutral-700 block mt-0.5 truncate">
+              {cp.gracePeriodMins
+                ? `${cp.gracePeriodMins}m free`
+                : cp.rateUnverified
+                  ? "Check sign"
+                  : cp.rateSummary || "Standard"}
+            </span>
           </div>
         </div>
 
-        {/* Compact Rate Summary + Grace Period + On-Demand Breakdown Toggle */}
-        {(cp.rateSummary || hasExtraRateDetails) && (
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-neutral-500 truncate">
-              {cp.rateUnverified
-                ? "Check onsite gantry signage"
-                : cp.rateSummary || "Standard rate"}
-              {!cp.rateUnverified && cp.gracePeriodMins
-                ? ` · ${cp.gracePeriodMins}m grace`
-                : ""}
-            </span>
-            {hasExtraRateDetails && (
+        {/* Segmented iOS Pill Tabs: Overview | Rates | EV */}
+        <div
+          role="tablist"
+          aria-label="Carpark details"
+          className="mt-2.5 grid p-0.5 rounded-xl bg-neutral-100/90 border border-neutral-200/40"
+          style={{ gridTemplateColumns: ev ? "repeat(3, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={safeTab === "overview"}
+            onClick={() => setActiveTab("overview")}
+            className={cn(
+              "py-1.5 rounded-[10px] text-[12px] font-semibold transition-all",
+              safeTab === "overview"
+                ? "bg-white text-neutral-900 shadow-xs"
+                : "text-neutral-500 hover:text-neutral-800",
+            )}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={safeTab === "rates"}
+            onClick={() => setActiveTab("rates")}
+            className={cn(
+              "py-1.5 rounded-[10px] text-[12px] font-semibold transition-all",
+              safeTab === "rates"
+                ? "bg-white text-neutral-900 shadow-xs"
+                : "text-neutral-500 hover:text-neutral-800",
+            )}
+          >
+            Rates
+          </button>
+          {ev && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={safeTab === "ev"}
+              onClick={() => setActiveTab("ev")}
+              className={cn(
+                "py-1.5 rounded-[10px] text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1 tabular-nums",
+                safeTab === "ev"
+                  ? "bg-white text-neutral-900 shadow-xs"
+                  : "text-neutral-500 hover:text-neutral-800",
+              )}
+            >
+              <Zap
+                className={cn(
+                  "h-3 w-3 shrink-0",
+                  ev.availableLots > 0
+                    ? "text-emerald-600 fill-emerald-600"
+                    : "text-amber-500 fill-amber-500",
+                )}
+              />
+              <span>
+                EV {ev.availableLots}/{ev.totalLots}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* TAB 1: OVERVIEW (Zero-scroll essentials on mobile) */}
+        {safeTab === "overview" && (
+          <div className="mt-2.5 flex flex-col gap-2 animate-in fade-in duration-150">
+            {cp.entranceLabel && (
+              <div className="flex items-start gap-2 rounded-xl bg-blue-50/55 border border-blue-100/80 px-3 py-2">
+                <CornerUpRight className="h-3.5 w-3.5 text-[#007AFF] shrink-0 mt-0.5" />
+                <p className="text-[12px] font-medium text-neutral-800 leading-snug">
+                  {cp.entranceLabel}
+                </p>
+              </div>
+            )}
+
+            {cp.perEntryNudge && (
+              <div className="px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200/70 text-[11.5px] font-semibold text-amber-800 leading-snug">
+                ⏱ {cp.perEntryNudge}
+              </div>
+            )}
+
+            {ev && (
               <button
                 type="button"
-                onClick={() => setShowRateDetails((v) => !v)}
-                className="flex items-center gap-0.5 text-[11.5px] font-semibold text-neutral-500 hover:text-neutral-900 shrink-0 transition-colors"
+                onClick={() => setActiveTab("ev")}
+                className="w-full flex items-center justify-between gap-2 rounded-xl bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200/50 px-3 py-2 text-left transition-colors active:scale-[0.99]"
               >
-                <span>{showRateDetails ? "Hide rates" : "Rate breakdown"}</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-150",
-                    showRateDetails && "rotate-180",
+                <div className="flex items-center gap-1.5 min-w-0 text-[12px] tabular-nums">
+                  <Zap className="h-3.5 w-3.5 text-emerald-600 fill-emerald-600 shrink-0" />
+                  <span className="font-bold text-emerald-800 shrink-0">
+                    {ev.availableLots}/{ev.totalLots} EV open
+                  </span>
+                  {ev.maxPowerKw && (
+                    <span className="text-neutral-500 font-medium truncate">
+                      · up to {Math.round(ev.maxPowerKw)}kW{ev.hasFastDc ? " DC" : " AC"}
+                    </span>
                   )}
-                />
+                </div>
+                <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center shrink-0">
+                  Bays
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            )}
+
+            {/* Compact rate link when Overview has room */}
+            {!cp.entranceLabel && !cp.perEntryNudge && !ev && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("rates")}
+                className="w-full flex items-center justify-between gap-2 rounded-xl bg-neutral-50 hover:bg-neutral-100/80 border border-neutral-100 px-3 py-2 text-left transition-colors"
+              >
+                <span className="text-[12px] font-medium text-neutral-600 truncate">
+                  {cp.rateUnverified
+                    ? "Check onsite gantry signage"
+                    : cp.rateSummary || "Standard parking tariff"}
+                </span>
+                <span className="text-[11px] font-semibold text-neutral-500 inline-flex items-center shrink-0">
+                  Breakdown
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </span>
               </button>
             )}
           </div>
         )}
 
-        {cp.perEntryNudge && (
-          <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/70 text-[11.5px] font-semibold text-amber-800 leading-snug">
-            ⏱ {cp.perEntryNudge}
-          </div>
-        )}
+        {/* TAB 2: RATES (Structured Breakdown + Tariff Notes) */}
+        {safeTab === "rates" && (
+          <div className="mt-2.5 flex flex-col gap-2 animate-in fade-in duration-150">
+            {cp.rateBreakdown && cp.rateBreakdown.length > 0 && (
+              <div className="rounded-xl bg-neutral-50/90 border border-neutral-100 divide-y divide-neutral-200/50 px-3">
+                {cp.rateBreakdown.map((item, i) => {
+                  const { label, value } = splitBreakdownLine(item)
+                  return (
+                    <div
+                      key={i}
+                      className="py-1.5 flex items-center justify-between gap-3 text-[12px] tabular-nums"
+                    >
+                      <span className="text-neutral-600 font-medium">{label}</span>
+                      {value && (
+                        <span className="font-bold text-neutral-900 shrink-0">{value}</span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
-        {showRateDetails && (
-          <div className="mt-2 pt-2 border-t border-neutral-100 flex flex-col gap-1 animate-in fade-in duration-150">
-            {cp.rateBreakdown?.map((item, i) => (
-              <p key={i} className="text-[11.5px] font-medium text-neutral-600 leading-snug">
-                {item}
-              </p>
-            ))}
-            {cp.remarks && (
-              <p className="text-[11px] text-neutral-500 leading-relaxed mt-0.5">
+            {cp.remarks ? (
+              <p className="text-[11.5px] text-neutral-600 leading-relaxed rounded-xl bg-neutral-50/70 border border-neutral-100 px-3 py-2">
                 {cp.remarks}
               </p>
+            ) : (
+              (!cp.rateBreakdown || cp.rateBreakdown.length === 0) && (
+                <p className="text-[12px] text-neutral-500 px-1 py-1">
+                  {cp.rateUnverified
+                    ? "Live rates unavailable — check onsite gantry signage."
+                    : cp.rateSummary || "Standard public parking rate applies."}
+                </p>
+              )
             )}
           </div>
         )}
 
-        {/* Sleek Apple/Tesla-Grade EV Telemetry Module (No Nested Boxes, No ACRA Legal Strings) */}
-        {cp.evCharging && cp.evCharging.totalLots > 0 && (
-          <EvTelemetryCard key={cp.carparkNo} ev={cp.evCharging} />
+        {/* TAB 3: EV CHARGING (Dedicated full-focus view) */}
+        {safeTab === "ev" && ev && (
+          <div className="mt-2.5 animate-in fade-in duration-150">
+            <EvTelemetryCard key={cp.carparkNo} ev={ev} embedded />
+          </div>
         )}
       </div>
 
