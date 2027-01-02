@@ -13,6 +13,23 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — Flagship Waze-Grade UI/UX Redesign (Wave 1): Clean Telemetry, Flattened Cards, Price Pill Pins & Sticky Mobile Cockpit
+
+- **Symptom:** Senior Waze UI/UX designer audit identified text bloat and "AI-generated SaaS" feel: 4-layer nested boxes inside `CarparkDetail`, raw ACRA legal strings (`FASTPARKNCHARGE PTE. LTD.`, `SP MOBILITY PTE. LTD.`) self-truncating in the EV card, `.slice(0, 4)` silently dropping chargers so bay counts didn't sum, backend schema leakage (`LTA`/`URA`, duplicate `MALL` badges, `ANGULLIA PARK OFF ST`), `Hide Fu...` clipping on `390px` mobile, `Navigate` pushed off-screen on mobile, and bare green circle pins hiding prices on the map.
+- **Root Cause:** Direct rendering of raw API strings (`operator`, `development`) inside deeply nested card containers without progressive disclosure, combined with mixing sort modes and boolean filters in one horizontal pill strip and non-sticky action footers.
+- **Fix:**
+  - `src/lib/formatters.ts`: Added `formatOperatorName`, `formatCarparkTitle`, `formatDistance` (`80m` / `1.2 km`), and `formatPlugShortName` (`CCS2`).
+  - `src/components/carpark/EvTelemetryCard.tsx`: Replaced nested teal/white/yellow boxes with a clean single-surface telemetry module featuring a 1-line header, clickable brand operator chips (`SP`, `FastPark`, `Shell`), visual stall dots (`● ● ○ ○`), 100% accurate bay math, and `"Show all X charger tiers"` progressive disclosure.
+  - `src/components/carpark/CarparkDetail.tsx` & `src/store/useParkingStore.ts`: Flattened detail layout (zero nested boxes), added persisted `preferredNavApp` with a 1-tap `Go · Google Maps` split CTA + switcher chevron, and pinned a `sticky bottom-0` action bar so `Go` is always visible on mobile.
+  - `src/components/carpark/CarparkCard.tsx`: Flattened to a consistent 3-line glanceable hierarchy (human title, entrance/distance/savings, clean inline EV strip, bold price + single status pill).
+  - `src/app/page.tsx`: Separated `[Sort: Nearest ▾]` dropdown from `[⚡ EV]` & `[Hide Full]` toggles (zero clipping at `390px`), upgraded mobile bottom sheet to full-bleed edge-to-edge (`rounded-t-[24px]`) with thumb-zone quick chips on empty state, and collapsed mobile `PARKWHERE` wordmark when a parked pass pill is active.
+  - `src/components/map/MapView.tsx`: Upgraded bare circle markers to dual-signal `$Price · Lots` pill pins (e.g., `$2.40 · 224`, `$7 · 34`, `$5.46`, `Full`) while preserving MapLibre v5+ `classList` ownership.
+  - Added `tests/unit/formatters.spec.ts` (120/120 unit tests passing).
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 11 test files, 120/120 tests passed).
+- **Lesson:** For driving/navigation apps, every screen must pass the 0.8-second red-light glance test: normalize raw gov.sg/ACRA strings at the display boundary, flatten nested card hierarchies, keep primary routing CTAs sticky and 1-tap, and encode both price and availability directly onto map pins.
+
+---
+
 ## 2027-01-02 — Live EV Charging Availability & Decision Specs (LTA DataMall `EVCBatch`)
 
 - **Symptom:** EV car owners in Singapore had no visibility into whether a carpark had EV chargers, how many EV lots were currently free, charger speed (AC vs DC Fast kW), connector types (CCS2 / Type 2), operator networks, charging tariffs (`$/kWh`), or expected kWh added during their stay.
