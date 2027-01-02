@@ -408,7 +408,7 @@ export const eastMallsData: MallRateConfig[] = [
   },
   {
     id: "PASIR_RIS_MALL",
-    keywords: ["PASIR RIS MALL", "7 PASIR RIS CENTRAL", "PASIR RIS 8"],
+    keywords: ["PASIR RIS MALL", "7 PASIR RIS CENTRAL", "PASIR RIS 8", "PASIR RIS POLYCLINIC"],
     name: "Pasir Ris Mall",
     address: "7 Pasir Ris Central, Singapore 519612",
     entranceLat: 1.37382,
@@ -533,7 +533,7 @@ export const eastMallsData: MallRateConfig[] = [
   },
   {
     id: "HEARTBEAT_BEDOK",
-    keywords: ["HEARTBEAT@BEDOK", "HEARTBEAT @ BEDOK", "HEARTBEAT BEDOK", "11 BEDOK NORTH STREET 1"],
+    keywords: ["HEARTBEAT@BEDOK", "HEARTBEAT @ BEDOK", "HEARTBEAT BEDOK", "11 BEDOK NORTH STREET 1", "BEDOK POLYCLINIC"],
     name: "Heartbeat@Bedok",
     address: "11 Bedok North Street 1, Singapore 469662",
     entranceLat: 1.32668,

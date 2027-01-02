@@ -13,6 +13,19 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — Full SG Hospitals, Polyclinics & Remaining Malls Catalog (251 Venues) + Keyword Boundary Hardening
+
+- **Symptom:** After expanding the curated catalog from 104 to 251 venues (adding all public/private hospitals, national specialty institutes, polyclinics with on-site/integrated carparks, and remaining West/Central/South malls), 8 HDB/URA pricing unit tests unexpectedly matched curated venues (`"AH"` matched HDB carpark ID `"AH1"`, and bare road keyword `"NORTH BRIDGE RD"` matched `"NORTH BRIDGE RD OFF ST"`).
+- **Root Cause:** `matchMall()` in `src/lib/rate-engine.ts:69` performed raw substring matching (`text.includes(kw.toUpperCase())`) on every keyword regardless of length, and several new entries included 2-letter acronyms (`"AH"`, `"WH"`, `"RH"`) or unnumbered road names (`"NORTH BRIDGE RD"`, `"VICTORIA ST"`, `"SHENTON WAY"`).
+- **Fix:**
+  - `src/lib/rate-engine.ts`: Added `matchesKeyword()` requiring `kw.length >= 3` for LTA/HDB carpark matching and whole-word boundary regex (`(^|[^A-Z0-9])KW([^A-Z0-9]|$)`) for short keywords (`<= 5` chars).
+  - Stripped bare unnumbered street-name keywords and ambiguous collisions (`"IKEA"` on `IKEA_ALEXANDRA`, `"NSC"` on `NOVENA_SPECIALIST_CENTER`) across the new data files.
+  - Added `VenueCategory` (`"mall" | "hospital" | "polyclinic" | "medical"`) in `src/data/mall-types.ts` and mapped `agency` cleanly in `src/lib/carpark-utils.ts`.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 11 test files, 120/120 tests passed).
+- **Lesson:** Never put unnumbered street names (e.g. `"NORTH BRIDGE RD"`, `"OUTRAM ROAD"`) or 2-letter acronyms in `keywords` for LTA/HDB carpark matching, and always enforce word-boundary matching for short keywords (`<= 5` chars) in `matchMall()`.
+
+---
+
 ## 2027-01-02 — Flagship Redesign Wave 2: Voyager Basemap, Smart Pick Ranking, Silent Auto-Refresh & Live Pass Countdown
 
 - **Symptom:** After Wave 1, clicking Popular Destinations still left `Suggested Destinations` open over the map; the CARTO Positron basemap had low contrast in daylight; `Now • 2h` duplicated the active `2h` duration chip; a detached Refresh button required manual taps; full carparks weren't automatically ranked below open affordable spots by default; and the Active Parking Pass lacked a live grace/next-block countdown or entry-time adjustment.

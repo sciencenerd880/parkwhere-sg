@@ -20,11 +20,15 @@ export type MallRegion =
   | "South"
   | "West"
 
+export type VenueCategory = "mall" | "hospital" | "polyclinic" | "medical"
+
 export interface MallRateConfig {
   id: string
   keywords: string[]
   name: string
-  /** Mall street address (used as fallback metadata) */
+  /** Venue category (defaults to "mall" when omitted) */
+  category?: VenueCategory
+  /** Street address (used as fallback metadata) */
   address?: string
   /** Verified WGS84 latitude of the carpark entrance (gantry/ramp), not building centroid */
   entranceLat?: number

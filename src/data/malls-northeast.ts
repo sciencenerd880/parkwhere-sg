@@ -36,7 +36,7 @@ export const northEastMallsData: MallRateConfig[] = [
   },
   {
     id: "OASIS_TERRACES",
-    keywords: ["OASIS TERRACES", "681 PUNGGOL DRIVE", "681 PUNGGOL DR"],
+    keywords: ["OASIS TERRACES", "681 PUNGGOL DRIVE", "681 PUNGGOL DR", "PUNGGOL POLYCLINIC"],
     name: "Oasis Terraces",
     address: "681 Punggol Drive, Singapore 820681",
     entranceLat: 1.40288,

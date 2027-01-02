@@ -195,7 +195,7 @@ export const northMallsData: MallRateConfig[] = [
   },
   {
     id: "BUKIT_CANBERRA",
-    keywords: ["BUKIT CANBERRA", "21 CANBERRA LINK"],
+    keywords: ["BUKIT CANBERRA", "21 CANBERRA LINK", "SEMBAWANG POLYCLINIC"],
     name: "Bukit Canberra",
     address: "21 Canberra Link, Singapore 756973",
     entranceLat: 1.44826,

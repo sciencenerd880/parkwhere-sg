@@ -8,18 +8,25 @@ import {
 } from "@/lib/rate-engine"
 import type { LtaCarpark } from "@/types"
 
-describe("Mall catalog data integrity (104 malls across SG, East → North)", () => {
+describe("Venue catalog data integrity (251 curated SG malls, hospitals, institutes & polyclinics)", () => {
   const malls = getAllMalls()
 
-  it("contains all 104 curated malls across East, North-East, North, and existing regions", () => {
-    expect(malls.length).toBe(104)
+  it("contains all 251 curated venues across all 6 SG regions and healthcare categories", () => {
+    expect(malls.length).toBe(251)
 
     const regions = new Set(malls.map((m) => m.region))
     expect(regions.has("East")).toBe(true)
     expect(regions.has("North-East")).toBe(true)
     expect(regions.has("North")).toBe(true)
     expect(regions.has("Central")).toBe(true)
+    expect(regions.has("South")).toBe(true)
     expect(regions.has("West")).toBe(true)
+
+    const categories = new Set(malls.map((m) => m.category ?? "mall"))
+    expect(categories.has("mall")).toBe(true)
+    expect(categories.has("hospital")).toBe(true)
+    expect(categories.has("polyclinic")).toBe(true)
+    expect(categories.has("medical")).toBe(true)
   })
 
   it("has unique IDs, valid Singapore WGS84 entrance coordinates, entrance labels, and schedules", () => {
