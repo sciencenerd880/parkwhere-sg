@@ -1,14 +1,59 @@
-import type { AvailabilityStatus, CarparkWithDistance, LtaCarpark } from "@/types"
+import type {
+  AvailabilityStatus,
+  CarparkSortBy,
+  CarparkWithDistance,
+  DayTypeOverride,
+  LtaCarpark,
+} from "@/types"
 import { haversineDistance } from "./haversine"
 import { calculateParkingFee, getAllMalls, matchMall } from "./rate-engine"
 
 export const SEARCH_RADIUS_KM = 1
 export const MAX_RESULTS = 10
 
+export interface FilterCarparksOptions {
+  sortBy?: CarparkSortBy
+  hideFull?: boolean
+}
+
 export function filterCarparks(
   carparks: CarparkWithDistance[],
+  options: FilterCarparksOptions = {},
 ): CarparkWithDistance[] {
-  return carparks
+  const { sortBy = "nearest", hideFull = false } = options
+
+  let list = hideFull
+    ? carparks.filter((cp) => cp.lotsAvailable !== 0)
+    : [...carparks]
+
+  if (sortBy === "cheapest") {
+    list = list.sort((a, b) => {
+      const aFull = a.lotsAvailable === 0 ? 1 : 0
+      const bFull = b.lotsAvailable === 0 ? 1 : 0
+      if (aFull !== bFull) return aFull - bFull
+
+      const aCost =
+        !a.rateUnverified && a.estimatedCost !== null && a.estimatedCost !== undefined
+          ? a.estimatedCost
+          : Number.POSITIVE_INFINITY
+      const bCost =
+        !b.rateUnverified && b.estimatedCost !== null && b.estimatedCost !== undefined
+          ? b.estimatedCost
+          : Number.POSITIVE_INFINITY
+      if (aCost !== bCost) return aCost - bCost
+
+      return a.distance - b.distance
+    })
+  } else if (sortBy === "most_lots") {
+    list = list.sort((a, b) => {
+      const aLots = a.lotsAvailable ?? -1
+      const bLots = b.lotsAvailable ?? -1
+      if (aLots !== bLots) return bLots - aLots
+      return a.distance - b.distance
+    })
+  }
+
+  return list
 }
 
 export function getAvailabilityStatus(lotsAvailable: number | null): AvailabilityStatus {
@@ -23,6 +68,7 @@ export function enrichCarparksWithRates(
   carparks: CarparkWithDistance[],
   arrivalDate: Date = new Date(),
   durationMinutes: number = 120,
+  dayTypeOverride: DayTypeOverride = "auto",
 ): CarparkWithDistance[] {
   // First pass: calculate individual rates
   const enriched = carparks.map((cp) => {
@@ -32,6 +78,7 @@ export function enrichCarparksWithRates(
       cp.agency,
       arrivalDate,
       durationMinutes,
+      dayTypeOverride,
     )
 
     return {
@@ -44,17 +91,36 @@ export function enrichCarparksWithRates(
       mallId: feeResult.mallId ?? cp.mallId,
       entranceLabel: cp.entranceLabel ?? feeResult.entranceLabel,
       remarks: feeResult.remarks,
+      perEntryNudge: feeResult.perEntryNudge ?? null,
+      rateUnverified: feeResult.rateUnverified ?? false,
+      savingsVsNearbyMall: null as number | null,
     }
   })
 
-  // Second pass: find nearby mall benchmark to calculate savings for public HDB/URA lots
-  const primaryMall = enriched.find((cp) => cp.isMall && cp.distance <= 0.5)
+  // Second pass: find primary nearby mall benchmark to calculate savings for
+  // any open (non-full) carpark with verified pricing (HDB, URA, or cheaper flat-rate mall)
+  const primaryMall = enriched.find(
+    (cp) =>
+      cp.isMall &&
+      cp.distance <= 0.5 &&
+      !cp.rateUnverified &&
+      cp.estimatedCost !== null &&
+      cp.estimatedCost !== undefined &&
+      cp.estimatedCost > 0,
+  )
   const mallCost = primaryMall?.estimatedCost
 
-  if (mallCost && mallCost > 0) {
+  if (primaryMall && mallCost && mallCost > 0) {
     return enriched.map((cp) => {
-      if (!cp.isMall && cp.estimatedCost !== null && cp.estimatedCost !== undefined) {
-        const savings = Number((mallCost - cp.estimatedCost).toFixed(2))
+      const isSelf = cp.carparkNo === primaryMall.carparkNo
+      const isFull = cp.lotsAvailable === 0
+      const hasVerifiedCost =
+        !cp.rateUnverified &&
+        cp.estimatedCost !== null &&
+        cp.estimatedCost !== undefined
+
+      if (!isSelf && !isFull && hasVerifiedCost) {
+        const savings = Number((mallCost - cp.estimatedCost!).toFixed(2))
         return {
           ...cp,
           savingsVsNearbyMall: savings >= 1.0 ? savings : null,
@@ -73,9 +139,11 @@ export function mapToCarparkWithDistance(
   destLng: number,
   arrivalDate: Date = new Date(),
   durationMinutes: number = 120,
+  dayTypeOverride: DayTypeOverride = "auto",
 ): CarparkWithDistance[] {
   const matchedMallIds = new Set<string>()
   const combined: CarparkWithDistance[] = []
+  const fetchedAt = new Date().toISOString()
 
   // 1. Map LTA carparks within radius, upgrading matched malls to verified carpark entrance pins
   for (const cp of ltaCarparks) {
@@ -102,7 +170,7 @@ export function mapToCarparkWithDistance(
       distance: dist,
       lotsAvailable: cp.availableLots,
       totalLots: null,
-      lastUpdated: null,
+      lastUpdated: fetchedAt,
       availabilityStatus: getAvailabilityStatus(cp.availableLots),
       isMall: Boolean(mall),
       mallName: mall?.name,
@@ -149,5 +217,10 @@ export function mapToCarparkWithDistance(
     .sort((a, b) => a.distance - b.distance)
     .slice(0, MAX_RESULTS)
 
-  return enrichCarparksWithRates(nearest, arrivalDate, durationMinutes)
+  return enrichCarparksWithRates(
+    nearest,
+    arrivalDate,
+    durationMinutes,
+    dayTypeOverride,
+  )
 }

@@ -1,7 +1,9 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { useParkingStore } from "@/store/useParkingStore"
+import { formatIsoToSgtTime } from "@/lib/sgt-time"
 import { AppleIcon, GoogleMapsIcon } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import {
@@ -17,8 +19,7 @@ import {
 } from "lucide-react"
 
 function formatFullTime(iso: string): string {
-  const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+  return formatIsoToSgtTime(iso)
 }
 
 function formatElapsed(parkedAt: string): string {
@@ -323,33 +324,50 @@ export default function ParkedCarPassModal() {
         <div className="p-4 border-t border-neutral-100 bg-neutral-50/70 flex flex-col gap-2">
           {/* Walk Back Primary CTA */}
           <div className="relative">
-            {showNavOptions && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setShowNavOptions(false)}
-                />
-                <div className="absolute bottom-full mb-2 left-0 right-0 z-40 bg-white rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.16)] border border-neutral-200/80 p-2 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                    Choose Walking App
+            {showNavOptions &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div className="fixed inset-0 z-[110] flex items-end md:items-center justify-center p-3 md:p-4 animate-in fade-in duration-150">
+                  <div
+                    className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+                    onClick={() => setShowNavOptions(false)}
+                  />
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Choose Walking App"
+                    className="relative z-10 w-full max-w-sm bg-white rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.25)] border border-neutral-200/80 p-2.5 flex flex-col gap-1 animate-in slide-in-from-bottom-4 md:zoom-in-95 duration-150"
+                  >
+                    <div className="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                      Choose Walking App
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleWalk("google")}
+                      className="flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-900 w-full text-left"
+                    >
+                      <GoogleMapsIcon className="w-5 h-5 text-[#4285F4]" />
+                      Google Maps (Walking)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleWalk("apple")}
+                      className="flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-900 w-full text-left"
+                    >
+                      <AppleIcon className="w-5 h-5 fill-black" />
+                      Apple Maps (Walking)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowNavOptions(false)}
+                      className="mt-1 py-2.5 rounded-2xl bg-neutral-100 hover:bg-neutral-200/80 text-xs font-bold text-neutral-600 active:scale-[0.98] transition-all"
+                    >
+                      Cancel
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleWalk("google")}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-xs font-bold text-neutral-800 w-full text-left"
-                  >
-                    <GoogleMapsIcon className="w-4 h-4 text-[#4285F4]" />
-                    Google Maps (Walking)
-                  </button>
-                  <button
-                    onClick={() => handleWalk("apple")}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-xs font-bold text-neutral-800 w-full text-left"
-                  >
-                    <AppleIcon className="w-4 h-4 fill-black" />
-                    Apple Maps (Walking)
-                  </button>
-                </div>
-              </>
-            )}
+                </div>,
+                document.body,
+              )}
 
             <button
               type="button"

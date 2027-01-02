@@ -16,6 +16,8 @@ export default function CarparkList({
     setSelectedCarpark,
     destination,
     isLoading,
+    sortBy,
+    hideFull,
   } = useParkingStore()
 
   const handleSelect = (cp: CarparkWithDistance) => {
@@ -51,7 +53,7 @@ export default function CarparkList({
     )
   }
 
-  const visible = filterCarparks(carparks).filter(
+  const visible = filterCarparks(carparks, { sortBy, hideFull }).filter(
     (cp) => cp.carparkNo !== excludeCarparkNo,
   )
 

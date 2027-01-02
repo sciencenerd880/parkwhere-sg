@@ -26,8 +26,11 @@ export async function trackEvent(
     // ignore
   }
 
-  // 2. Send to Supabase user_events table (first-party telemetry)
-  if (typeof window !== "undefined") {
+  // 2. Send to Supabase user_events table when explicitly enabled
+  if (
+    typeof window !== "undefined" &&
+    process.env.NEXT_PUBLIC_ENABLE_SUPABASE_EVENTS === "true"
+  ) {
     try {
       const supabase = createClient()
       const {

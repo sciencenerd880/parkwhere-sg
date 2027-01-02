@@ -22,6 +22,10 @@ export type AvailabilityStatus =
   | "full"
   | "unknown"
 
+export type DayTypeOverride = "auto" | "weekday" | "saturday" | "sunday"
+
+export type CarparkSortBy = "nearest" | "cheapest" | "most_lots"
+
 export interface CarparkWithDistance {
   carparkNo: string
   address: string
@@ -43,6 +47,8 @@ export interface CarparkWithDistance {
   hasEntrancePin?: boolean
   remarks?: string
   savingsVsNearbyMall?: number | null
+  perEntryNudge?: string | null
+  rateUnverified?: boolean
 }
 
 export interface OneMapSearchResult {

@@ -106,6 +106,12 @@ export default function CarparkCard({
             </span>
           )}
         </div>
+
+        {carpark.perEntryNudge && (
+          <p className="mt-1 text-[10.5px] font-semibold text-amber-700 bg-amber-50/90 border border-amber-200/70 rounded-lg px-2 py-0.5 inline-block leading-snug">
+            ⏱ {carpark.perEntryNudge}
+          </p>
+        )}
       </div>
 
       {/* Right Column: Hero Lot Count Badge with live status dot + Price */}
@@ -119,31 +125,38 @@ export default function CarparkCard({
           <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", config.dot)} />
           <span>
             {carpark.lotsAvailable !== null
-              ? `${carpark.lotsAvailable} lots`
+              ? `${carpark.lotsAvailable} ${carpark.lotsAvailable === 1 ? "lot" : "lots"}`
               : isMallRatesOnly
                 ? "Rates only"
                 : "—"}
           </span>
         </div>
 
-        {carpark.estimatedCost !== undefined && carpark.estimatedCost !== null && (
-          <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-neutral-600 tracking-tight leading-none tabular-nums">
-            <span className="font-semibold text-neutral-900">
-              {carpark.estimatedCost === 0 ? (
-                <span className="text-emerald-600 font-semibold text-[11px]">Free</span>
-              ) : (
-                `~$${carpark.estimatedCost.toFixed(2)}`
-              )}
-            </span>
-            {carpark.rateSummary && (
-              <>
-                <span className="text-neutral-300 font-normal">•</span>
-                <span className="text-[11px] text-neutral-500 truncate max-w-[95px]">
-                  {carpark.rateSummary}
-                </span>
-              </>
-            )}
+        {carpark.rateUnverified ? (
+          <div className="mt-1 text-[11px] font-medium text-neutral-400 tracking-tight leading-none">
+            Rates unverified
           </div>
+        ) : (
+          carpark.estimatedCost !== undefined &&
+          carpark.estimatedCost !== null && (
+            <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-neutral-600 tracking-tight leading-none tabular-nums">
+              <span className="font-semibold text-neutral-900">
+                {carpark.estimatedCost === 0 ? (
+                  <span className="text-emerald-600 font-semibold text-[11px]">Free</span>
+                ) : (
+                  `~$${carpark.estimatedCost.toFixed(2)}`
+                )}
+              </span>
+              {carpark.rateSummary && (
+                <>
+                  <span className="text-neutral-300 font-normal">•</span>
+                  <span className="text-[11px] text-neutral-500 truncate max-w-[95px]">
+                    {carpark.rateSummary}
+                  </span>
+                </>
+              )}
+            </div>
+          )
         )}
       </div>
     </button>
