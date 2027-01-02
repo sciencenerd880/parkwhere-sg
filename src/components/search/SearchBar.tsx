@@ -12,7 +12,16 @@ import { Search, Navigation, MapPin, Loader2, X } from "lucide-react"
 
 export default function SearchBar() {
   const { searchQuery, setSearchQuery, destination } = useParkingStore()
-  const { suggestions, open, setOpen, search, selectResult } = useDestinationSearch()
+  const {
+    suggestions,
+    open,
+    setOpen,
+    isSearchingRemote,
+    noResults,
+    search,
+    submitQuery,
+    selectResult,
+  } = useDestinationSearch()
   const { loadNearbyCarparks } = useNearbyCarparks()
   const { getCurrentLocation, isLocating, error, clearError } =
     useCurrentLocation()
@@ -132,12 +141,20 @@ export default function SearchBar() {
     if (error) clearError()
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (suggestions.length > 0) {
       handleSelect(suggestions[0])
+      return
+    }
+    const best = await submitQuery(searchQuery)
+    if (best) {
+      handleSelect(best)
     }
   }
+
+  const showDropdown =
+    open && (suggestions.length > 0 || isSearchingRemote || noResults)
 
   return (
     <div ref={containerRef} className="relative w-full z-40">
@@ -146,7 +163,11 @@ export default function SearchBar() {
         className="relative flex items-center gap-2"
       >
         <div className="relative flex-1 group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500 group-focus-within:text-neutral-900 transition-colors" />
+          {isSearchingRemote ? (
+            <Loader2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#007AFF] animate-spin" />
+          ) : (
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500 group-focus-within:text-neutral-900 transition-colors" />
+          )}
           <Input
             ref={inputRef}
             type="text"
@@ -154,7 +175,7 @@ export default function SearchBar() {
             value={searchQuery}
             onChange={(e) => handleQueryChange(e.target.value)}
             onFocus={() => {
-              if (suggestions.length > 0) setOpen(true)
+              if (suggestions.length > 0 || isSearchingRemote) setOpen(true)
             }}
             className="w-full h-12 pl-11 pr-20 rounded-full bg-white/95 backdrop-blur-xl border border-neutral-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.06)] text-[14px] font-medium tracking-tight text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-900/10 focus-visible:border-neutral-400 transition-all"
           />
@@ -199,33 +220,50 @@ export default function SearchBar() {
         </div>
       )}
 
-      {open && suggestions.length > 0 && (
+      {showDropdown && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.16)] z-[60] max-h-72 overflow-y-auto border border-neutral-200/90 p-1.5 animate-in fade-in zoom-in-95 duration-150">
-          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-            Suggested Destinations
-          </div>
-          {suggestions.map((r, i) => (
-            <button
-              key={`${r.name}-${r.lat}-${i}`}
-              type="button"
-              className="w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.99] transition-all"
-              onClick={() => handleSelect(r)}
-            >
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-600">
-                <MapPin className="h-4 w-4" />
+          {suggestions.length > 0 && (
+            <>
+              <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                Suggested Destinations
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-neutral-900 text-[13px] tracking-tight truncate">
-                  {r.name || r.address}
-                </div>
-                {r.name && r.address && (
-                  <div className="text-[11px] font-normal text-neutral-500 truncate mt-0.5">
-                    {r.address}
+              {suggestions.map((r, i) => (
+                <button
+                  key={`${r.name}-${r.lat}-${i}`}
+                  type="button"
+                  className="w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.99] transition-all"
+                  onClick={() => handleSelect(r)}
+                >
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-600">
+                    <MapPin className="h-4 w-4" />
                   </div>
-                )}
-              </div>
-            </button>
-          ))}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-neutral-900 text-[13px] tracking-tight truncate">
+                      {r.name || r.address}
+                    </div>
+                    {r.name && r.address && (
+                      <div className="text-[11px] font-normal text-neutral-500 truncate mt-0.5">
+                        {r.address}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </>
+          )}
+
+          {isSearchingRemote && suggestions.length === 0 && (
+            <div className="px-3 py-3 flex items-center gap-2.5 text-[12.5px] font-medium text-neutral-500">
+              <Loader2 className="h-4 w-4 text-[#007AFF] animate-spin shrink-0" />
+              <span>Searching Singapore places...</span>
+            </div>
+          )}
+
+          {!isSearchingRemote && noResults && suggestions.length === 0 && (
+            <div className="px-3 py-3 text-[12.5px] font-medium text-neutral-500">
+              No matching place found — try a postal code or street name.
+            </div>
+          )}
         </div>
       )}
     </div>
