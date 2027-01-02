@@ -1,10 +1,11 @@
 import { mallRatesData } from "@/data/mall-rates"
 import type { MallRateConfig, TimeBandRate } from "@/data/mall-types"
+import type { DayTypeOverride } from "@/types"
 
 export type { MallRateConfig, TimeBandRate }
 
 export interface RateCalculationResult {
-  estimatedCost: number
+  estimatedCost: number | null
   breakdown: string[]
   rateSummary: string
   isFree: boolean
@@ -14,6 +15,8 @@ export interface RateCalculationResult {
   mallId?: string
   entranceLabel?: string
   remarks?: string
+  perEntryNudge?: string | null
+  rateUnverified?: boolean
 }
 
 const MALL_DATABASE: MallRateConfig[] = mallRatesData
@@ -79,6 +82,23 @@ function parseTimeToMinutes(timeStr: string, isEnd = false): number {
   return total
 }
 
+function resolveDayOfWeek(
+  arrivalDate: Date,
+  dayTypeOverride: DayTypeOverride = "auto",
+): number {
+  if (dayTypeOverride === "sunday") return 0
+  if (dayTypeOverride === "saturday") return 6
+  if (dayTypeOverride === "weekday") return 2
+  return arrivalDate.getDay()
+}
+
+function formatBandStartLabel(startStr: string): string {
+  const [h, m] = startStr.split(":").map(Number)
+  const suffix = h >= 12 ? "PM" : "AM"
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return m === 0 ? `${h12} ${suffix}` : `${h12}:${String(m).padStart(2, "0")} ${suffix}`
+}
+
 /**
  * Calculates estimated parking fee for any Singapore carpark.
  */
@@ -88,11 +108,29 @@ export function calculateParkingFee(
   agency: string,
   arrivalDate: Date = new Date(),
   durationMinutes: number = 120,
+  dayTypeOverride: DayTypeOverride = "auto",
 ): RateCalculationResult {
   const mall = matchMall(address, carparkNo)
 
   if (mall) {
-    return calculateMallFee(mall, arrivalDate, durationMinutes)
+    return calculateMallFee(mall, arrivalDate, durationMinutes, dayTypeOverride)
+  }
+
+  // Never silently apply HDB $0.60/30m fallback rates to unmapped LTA commercial/mall carparks
+  if (agency.toUpperCase() === "LTA") {
+    return {
+      estimatedCost: null,
+      breakdown: [
+        "Private/commercial carpark — verified tariff not yet in our database.",
+      ],
+      rateSummary: "Rates unverified",
+      isFree: false,
+      gracePeriodMins: 10,
+      isMall: false,
+      rateUnverified: true,
+      remarks:
+        "Live lot count is from LTA DataMall. Check onsite gantry signage for current commercial rates.",
+    }
   }
 
   return calculatePublicHdbUraFee(
@@ -101,6 +139,7 @@ export function calculateParkingFee(
     agency,
     arrivalDate,
     durationMinutes,
+    dayTypeOverride,
   )
 }
 
@@ -108,6 +147,7 @@ function calculateMallFee(
   mall: MallRateConfig,
   arrivalDate: Date,
   durationMinutes: number,
+  dayTypeOverride: DayTypeOverride = "auto",
 ): RateCalculationResult {
   const grace = mall.gracePeriodMins ?? 10
   if (durationMinutes <= grace) {
@@ -125,7 +165,7 @@ function calculateMallFee(
     }
   }
 
-  const dayOfWeek = arrivalDate.getDay() // 0 = Sun, 6 = Sat
+  const dayOfWeek = resolveDayOfWeek(arrivalDate, dayTypeOverride)
   let schedule: TimeBandRate[]
   let dayLabel = "Weekday"
 
@@ -245,6 +285,26 @@ function calculateMallFee(
     }
   }
 
+  // Check if a cheaper flat per-entry window starts within the next 45 minutes
+  let perEntryNudge: string | null = null
+  if (matchedBand.perEntry === undefined) {
+    for (const band of schedule) {
+      if (band.perEntry === undefined) continue
+      const bandStart = parseTimeToMinutes(band.start, false)
+      const waitMins = bandStart - arrMins
+      if (waitMins > 0 && waitMins <= 45) {
+        const potentialSavings = Number((totalCost - band.perEntry).toFixed(2))
+        if (potentialSavings >= 0.5) {
+          perEntryNudge =
+            band.perEntry === 0
+              ? `Wait ${waitMins}m (${formatBandStartLabel(band.start)}) → Free parking, save $${potentialSavings.toFixed(2)}`
+              : `Wait ${waitMins}m (${formatBandStartLabel(band.start)}) → $${band.perEntry.toFixed(2)}/entry, save $${potentialSavings.toFixed(2)}`
+          break
+        }
+      }
+    }
+  }
+
   const rateSummary =
     matchedBand.perEntry !== undefined
       ? matchedBand.perEntry === 0
@@ -252,15 +312,17 @@ function calculateMallFee(
         : `$${matchedBand.perEntry.toFixed(2)}/entry`
       : matchedBand.perMinute !== undefined
         ? `$${(matchedBand.perMinute * 60).toFixed(2)}/hr`
-        : matchedBand.firstHour !== undefined
-          ? `$${matchedBand.firstHour.toFixed(2)} 1st hr`
+        : matchedBand.firstFourHours !== undefined
+          ? `$${matchedBand.firstFourHours.toFixed(2)} 1st 4h`
           : matchedBand.firstTwoHours !== undefined
             ? `$${matchedBand.firstTwoHours.toFixed(2)} 1st 2h`
-            : matchedBand.firstHalfHour !== undefined
-              ? `$${matchedBand.firstHalfHour.toFixed(2)} 1st 30m`
-              : matchedBand.subsequentHalfHour !== undefined
-                ? `$${matchedBand.subsequentHalfHour.toFixed(2)}/30m`
-                : `$${totalCost.toFixed(2)}`
+            : matchedBand.firstHour !== undefined
+              ? `$${matchedBand.firstHour.toFixed(2)} 1st hr`
+              : matchedBand.firstHalfHour !== undefined
+                ? `$${matchedBand.firstHalfHour.toFixed(2)} 1st 30m`
+                : matchedBand.subsequentHalfHour !== undefined
+                  ? `$${matchedBand.subsequentHalfHour.toFixed(2)}/30m`
+                  : `$${totalCost.toFixed(2)}`
 
   return {
     estimatedCost: Number(totalCost.toFixed(2)),
@@ -273,6 +335,7 @@ function calculateMallFee(
     mallId: mall.id,
     entranceLabel: mall.entranceLabel,
     remarks: mall.remarks,
+    perEntryNudge,
   }
 }
 
@@ -282,6 +345,7 @@ function calculatePublicHdbUraFee(
   agency: string,
   arrivalDate: Date,
   durationMinutes: number,
+  dayTypeOverride: DayTypeOverride = "auto",
 ): RateCalculationResult {
   const grace = 10
   if (durationMinutes <= grace) {
@@ -296,7 +360,8 @@ function calculatePublicHdbUraFee(
   }
 
   const isCentral = isCentralArea(address, carparkNo)
-  const isSunday = arrivalDate.getDay() === 0
+  const dayOfWeek = resolveDayOfWeek(arrivalDate, dayTypeOverride)
+  const isSunday = dayOfWeek === 0
   const breakdown: string[] = []
 
   // Check Sunday Free Parking (7:30am to 10:30pm) for non-central HDB
@@ -326,9 +391,11 @@ function calculatePublicHdbUraFee(
 
   for (let i = 0; i < numBlocks; i++) {
     const hours = curr.getHours() + curr.getMinutes() / 60
+    const currDay =
+      dayTypeOverride === "auto" ? curr.getDay() : dayOfWeek
     const isPeakCentral =
       isCentral &&
-      curr.getDay() !== 0 && // Not Sunday
+      currDay !== 0 && // Not Sunday
       hours >= 7.0 &&
       hours < 17.0 // 7am to 5pm Mon-Sat
 
@@ -362,7 +429,7 @@ function calculatePublicHdbUraFee(
     }
   }
 
-  const rateSummary = isCentral ? "$1.20/30m" : "$0.60/30m"
+  const rateSummary = dayBlocks > 0 ? "$1.20/30m" : "$0.60/30m"
 
   return {
     estimatedCost: Number(totalCost.toFixed(2)),

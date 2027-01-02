@@ -107,24 +107,66 @@ function SidebarEmptyState() {
 
 function PanelHeader({ count }: { count: number }) {
   const clearDestination = useParkingStore((s) => s.clearDestination)
+  const sortBy = useParkingStore((s) => s.sortBy)
+  const setSortBy = useParkingStore((s) => s.setSortBy)
+  const hideFull = useParkingStore((s) => s.hideFull)
+  const setHideFull = useParkingStore((s) => s.setHideFull)
+
+  const sortOptions: Array<{ label: string; value: "nearest" | "cheapest" | "most_lots" }> = [
+    { label: "Nearest", value: "nearest" },
+    { label: "Cheapest", value: "cheapest" },
+    { label: "Most Lots", value: "most_lots" },
+  ]
+
   return (
-    <div className="flex items-center justify-between px-4 py-3 shrink-0 border-b border-neutral-100">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-        Nearby Carparks ({count})
-      </p>
-      <button
-        type="button"
-        onClick={clearDestination}
-        className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 active:scale-95 transition-all"
-      >
-        Clear
-      </button>
+    <div className="shrink-0 border-b border-neutral-100">
+      <div className="flex items-center justify-between px-4 pt-3 pb-2">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
+          Nearby Carparks ({count})
+        </p>
+        <button
+          type="button"
+          onClick={clearDestination}
+          className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 active:scale-95 transition-all"
+        >
+          Clear
+        </button>
+      </div>
+      <div className="flex items-center gap-1.5 px-4 pb-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {sortOptions.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => setSortBy(opt.value)}
+            className={cn(
+              "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all active:scale-95 border",
+              sortBy === opt.value
+                ? "bg-neutral-900 text-white border-neutral-900"
+                : "bg-neutral-100/80 text-neutral-600 border-transparent hover:bg-neutral-200/70",
+            )}
+          >
+            {opt.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setHideFull(!hideFull)}
+          className={cn(
+            "shrink-0 ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all active:scale-95 border",
+            hideFull
+              ? "bg-[#007AFF] text-white border-[#007AFF]"
+              : "bg-white text-neutral-600 border-neutral-200/80 hover:bg-neutral-100",
+          )}
+        >
+          Hide Full
+        </button>
+      </div>
     </div>
   )
 }
 
 export default function Home() {
-  const { destination, error, selectedCarpark, carparks, favorites } =
+  const { destination, error, selectedCarpark, carparks, favorites, sortBy, hideFull } =
     useParkingStore()
   const [drawerExpanded, setDrawerExpanded] = useState(false)
   const prevSelectedRef = useRef(selectedCarpark)
@@ -136,7 +178,7 @@ export default function Home() {
     prevSelectedRef.current = selectedCarpark
   }, [selectedCarpark])
 
-  const visibleCount = filterCarparks(carparks).length
+  const visibleCount = filterCarparks(carparks, { sortBy, hideFull }).length
   const isPeek = !!selectedCarpark && !drawerExpanded
 
   return (
@@ -146,7 +188,7 @@ export default function Home() {
       <ParkedCarPassModal />
       <header className="h-14 shrink-0 bg-white border-b border-neutral-100 flex items-center justify-between px-4 md:px-5 z-30">
         <Logo />
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
           <ParkedCarBanner />
           <AuthButton />
         </div>
@@ -196,7 +238,7 @@ export default function Home() {
           )}
 
           {!destination && (
-            <div className="hidden md:flex absolute bottom-5 left-1/2 -translate-x-1/2 z-10">
+            <div className="hidden md:flex absolute bottom-10 left-1/2 -translate-x-1/2 z-10">
               <MapTip />
             </div>
           )}

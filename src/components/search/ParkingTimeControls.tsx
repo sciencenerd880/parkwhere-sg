@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from "react"
 import { useParkingStore } from "@/store/useParkingStore"
+import { formatSgtTime, getNowInSgt } from "@/lib/sgt-time"
+import type { DayTypeOverride } from "@/types"
 import { cn } from "@/lib/utils"
 import { Clock, ChevronDown, Minus, Plus, ArrowRight, X } from "lucide-react"
 
@@ -13,6 +15,13 @@ const PRESET_DURATIONS = [
   { label: "6h", value: 360 },
 ]
 
+const DAY_TYPE_OPTIONS: Array<{ label: string; shortLabel: string; value: DayTypeOverride }> = [
+  { label: "Today", shortLabel: "", value: "auto" },
+  { label: "Mon–Fri", shortLabel: "Weekday", value: "weekday" },
+  { label: "Sat", shortLabel: "Sat", value: "saturday" },
+  { label: "Sun & PH", shortLabel: "Sun/PH", value: "sunday" },
+]
+
 function formatDurationDisplay(mins: number): { primary: string; secondary?: string } {
   const h = Math.floor(mins / 60)
   const m = mins % 60
@@ -22,11 +31,7 @@ function formatDurationDisplay(mins: number): { primary: string; secondary?: str
 }
 
 function formatTimeString(date: Date): string {
-  return date.toLocaleTimeString("en-SG", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  })
+  return formatSgtTime(date)
 }
 
 function calculateEstimatedCost(mins: number): string {
@@ -38,14 +43,16 @@ export default function ParkingTimeControls() {
   const {
     destination,
     arrivalTime,
+    dayTypeOverride,
     parkingDurationMinutes,
     setArrivalTime,
+    setDayTypeOverride,
     setParkingDurationMinutes,
   } = useParkingStore()
 
   const [isOpen, setIsOpen] = useState(false)
   const [customTimeVal, setCustomTimeVal] = useState(() => {
-    const d = new Date()
+    const d = getNowInSgt()
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
   })
   const [isCustomMode, setIsCustomMode] = useState(Boolean(arrivalTime))
@@ -70,7 +77,7 @@ export default function ParkingTimeControls() {
 
   if (!destination) return null
 
-  const effectiveArrivalDate = arrivalTime ? new Date(arrivalTime) : new Date()
+  const effectiveArrivalDate = arrivalTime ? new Date(arrivalTime) : getNowInSgt()
   const departureDate = new Date(
     effectiveArrivalDate.getTime() + parkingDurationMinutes * 60 * 1000,
   )
@@ -83,7 +90,7 @@ export default function ParkingTimeControls() {
   const handleCustomTimeSubmit = (timeStr: string) => {
     setCustomTimeVal(timeStr)
     const [h, m] = timeStr.split(":").map(Number)
-    const target = new Date()
+    const target = getNowInSgt()
     target.setHours(h, m, 0, 0)
     setArrivalTime(target.toISOString())
   }
@@ -95,9 +102,11 @@ export default function ParkingTimeControls() {
 
   const durationDisplay = formatDurationDisplay(parkingDurationMinutes)
   const estimatedCost = calculateEstimatedCost(parkingDurationMinutes)
+  const activeDayOption = DAY_TYPE_OPTIONS.find((d) => d.value === dayTypeOverride)
+  const isScheduleCustomized = Boolean(arrivalTime) || dayTypeOverride !== "auto"
 
   return (
-    <div ref={containerRef} className="relative mt-2 z-30 animate-card-enter">
+    <div ref={containerRef} className="relative mt-2 z-20 animate-card-enter">
       {/* Pill and Chips Trigger Container */}
       <div className="flex items-center gap-1.5 w-full">
         {/* Primary Schedule Trigger Pill */}
@@ -106,7 +115,7 @@ export default function ParkingTimeControls() {
           onClick={() => setIsOpen((prev) => !prev)}
           className={cn(
             "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-tight transition-all active:scale-95 shadow-xs border select-none",
-            isOpen || arrivalTime
+            isOpen || isScheduleCustomized
               ? "bg-neutral-900 text-white border-neutral-900"
               : "bg-white/95 backdrop-blur-xl text-neutral-800 border-neutral-200/80 hover:bg-neutral-100",
           )}
@@ -114,10 +123,11 @@ export default function ParkingTimeControls() {
           <Clock
             className={cn(
               "h-3.5 w-3.5",
-              isOpen || arrivalTime ? "text-white" : "text-neutral-500",
+              isOpen || isScheduleCustomized ? "text-white" : "text-neutral-500",
             )}
           />
           <span>
+            {activeDayOption?.shortLabel ? `${activeDayOption.shortLabel} • ` : ""}
             {arrivalTime ? formatTimeString(effectiveArrivalDate) : "Now"} • {durationDisplay.primary}
           </span>
           <ChevronDown
@@ -129,7 +139,7 @@ export default function ParkingTimeControls() {
         </button>
 
         {/* Quick Chips Row */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
+        <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
           {PRESET_DURATIONS.map((item) => {
             const isSelected = parkingDurationMinutes === item.value
             return (
@@ -138,7 +148,7 @@ export default function ParkingTimeControls() {
                 type="button"
                 onClick={() => setParkingDurationMinutes(item.value)}
                 className={cn(
-                  "shrink-0 px-3 py-2 rounded-full text-[12px] font-semibold transition-all active:scale-95 border shadow-2xs",
+                  "shrink-0 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full text-[12px] font-semibold transition-all active:scale-95 border shadow-2xs",
                   isSelected
                     ? "bg-[#007AFF] text-white border-[#007AFF]"
                     : "bg-white/95 backdrop-blur-md text-neutral-600 border-neutral-200/80 hover:bg-neutral-100 hover:text-neutral-900",
@@ -211,7 +221,7 @@ export default function ParkingTimeControls() {
             {isCustomMode && (
               <div className="mt-2.5 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80 animate-in fade-in duration-150">
                 <span className="text-xs font-medium text-neutral-500 flex-1">
-                  Arrive at:
+                  Arrive at (SGT):
                 </span>
                 <input
                   type="time"
@@ -221,6 +231,30 @@ export default function ParkingTimeControls() {
                 />
               </div>
             )}
+
+            {/* Day-of-Week / Public Holiday Rate Preview */}
+            <div className="mt-3">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block mb-1.5">
+                Day Rate Schedule
+              </label>
+              <div className="grid grid-cols-4 gap-1 p-1 bg-neutral-100/80 rounded-xl border border-neutral-200/50">
+                {DAY_TYPE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setDayTypeOverride(opt.value)}
+                    className={cn(
+                      "py-1.5 rounded-lg text-[11px] font-semibold transition-all active:scale-95",
+                      dayTypeOverride === opt.value
+                        ? "bg-white text-neutral-900 shadow-xs"
+                        : "text-neutral-500 hover:text-neutral-800",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Tactile Duration Stepper Card */}

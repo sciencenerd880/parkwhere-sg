@@ -2,17 +2,14 @@ import { useCallback } from "react"
 import { useParkingStore } from "@/store/useParkingStore"
 import { fetchAllLtaCarparks } from "@/lib/lta-api"
 import { mapToCarparkWithDistance } from "@/lib/carpark-utils"
+import { getNowInSgt } from "@/lib/sgt-time"
 
 export function useNearbyCarparks() {
-  const {
-    destination,
-    arrivalTime,
-    parkingDurationMinutes,
-    setCarparks,
-    setIsLoading,
-    setError,
-    setSelectedCarpark,
-  } = useParkingStore()
+  const destination = useParkingStore((s) => s.destination)
+  const setCarparks = useParkingStore((s) => s.setCarparks)
+  const setIsLoading = useParkingStore((s) => s.setIsLoading)
+  const setError = useParkingStore((s) => s.setError)
+  const setSelectedCarpark = useParkingStore((s) => s.setSelectedCarpark)
 
   const loadNearbyCarparks = useCallback(async () => {
     if (!destination) return
@@ -23,13 +20,16 @@ export function useNearbyCarparks() {
 
     try {
       const allCarparks = await fetchAllLtaCarparks()
-      const arrDate = arrivalTime ? new Date(arrivalTime) : new Date()
+      const { arrivalTime, parkingDurationMinutes, dayTypeOverride } =
+        useParkingStore.getState()
+      const arrDate = arrivalTime ? new Date(arrivalTime) : getNowInSgt()
       const nearby = mapToCarparkWithDistance(
         allCarparks,
         destination.lat,
         destination.lng,
         arrDate,
         parkingDurationMinutes,
+        dayTypeOverride,
       )
       setCarparks(nearby)
     } catch (err) {
@@ -40,15 +40,7 @@ export function useNearbyCarparks() {
     } finally {
       setIsLoading(false)
     }
-  }, [
-    destination,
-    arrivalTime,
-    parkingDurationMinutes,
-    setCarparks,
-    setIsLoading,
-    setError,
-    setSelectedCarpark,
-  ])
+  }, [destination, setCarparks, setIsLoading, setError, setSelectedCarpark])
 
   return { loadNearbyCarparks }
 }

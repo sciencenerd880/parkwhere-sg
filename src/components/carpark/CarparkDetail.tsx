@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
+import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
 import { useParkingStore } from "@/store/useParkingStore"
 import { getAvailabilityStatus } from "@/lib/carpark-utils"
@@ -40,9 +41,44 @@ export default function CarparkDetail() {
     setIsParkedCaptureOpen,
     setIsParkedPassOpen,
   } = useParkingStore()
-  const [showNavMenu, setShowNavMenu] = useState(false)
+  const [navMenuForId, setNavMenuForId] = useState<string | null>(null)
   const [showHeartAnim, setShowHeartAnim] = useState(false)
-  const [showRateDetails, setShowRateDetails] = useState(false)
+  const [rateDetailsForId, setRateDetailsForId] = useState<string | null>(null)
+
+  const selectedId = selectedCarpark?.carparkNo ?? null
+  const showNavMenu = selectedId !== null && navMenuForId === selectedId
+  const showRateDetails = selectedId !== null && rateDetailsForId === selectedId
+
+  const setShowNavMenu = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setNavMenuForId((prev) => {
+        const isOpen = selectedId !== null && prev === selectedId
+        const resolved = typeof next === "function" ? next(isOpen) : next
+        return resolved ? selectedId : null
+      })
+    },
+    [selectedId],
+  )
+
+  const setShowRateDetails = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setRateDetailsForId((prev) => {
+        const isOpen = selectedId !== null && prev === selectedId
+        const resolved = typeof next === "function" ? next(isOpen) : next
+        return resolved ? selectedId : null
+      })
+    },
+    [selectedId],
+  )
+
+  useEffect(() => {
+    if (!showNavMenu) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavMenuForId(null)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [showNavMenu])
 
   const handleFavouriteToggle = useCallback(() => {
     const isCurrentlyFav = favorites.includes(selectedCarpark?.carparkNo ?? "")
@@ -182,21 +218,31 @@ export default function CarparkDetail() {
       </div>
 
       {/* Glanceable Decluttered Pricing Pill */}
-      {cp.estimatedCost !== undefined && cp.estimatedCost !== null && (
+      {(cp.rateUnverified ||
+        (cp.estimatedCost !== undefined && cp.estimatedCost !== null)) && (
         <div className="mt-2 rounded-xl bg-neutral-50/80 border border-neutral-200/60 p-2.5 transition-all">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[14px] font-black text-neutral-900 tracking-tight shrink-0">
-                {cp.estimatedCost === 0 ? (
-                  <span className="text-emerald-600">Free</span>
-                ) : (
-                  `~$${cp.estimatedCost.toFixed(2)}`
-                )}
-              </span>
-              <span className="text-neutral-300 text-xs">•</span>
-              <span className="text-[11px] font-medium text-neutral-600 truncate">
-                {cp.rateSummary || (cp.isMall ? "Mall Evening / Per Entry" : "HDB Standard ($1.20/hr)")}
-              </span>
+              {cp.rateUnverified ? (
+                <span className="text-[12px] font-semibold text-neutral-500 tracking-tight">
+                  Rates unverified
+                </span>
+              ) : (
+                <>
+                  <span className="text-[14px] font-black text-neutral-900 tracking-tight shrink-0">
+                    {cp.estimatedCost === 0 ? (
+                      <span className="text-emerald-600">Free</span>
+                    ) : (
+                      `~$${cp.estimatedCost!.toFixed(2)}`
+                    )}
+                  </span>
+                  <span className="text-neutral-300 text-xs">•</span>
+                  <span className="text-[11px] font-medium text-neutral-600 truncate">
+                    {cp.rateSummary ||
+                      (cp.isMall ? "Mall Evening / Per Entry" : "HDB Standard ($1.20/hr)")}
+                  </span>
+                </>
+              )}
               {cp.isMall && (
                 <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200/60 shrink-0">
                   Mall
@@ -220,6 +266,12 @@ export default function CarparkDetail() {
               </button>
             )}
           </div>
+
+          {cp.perEntryNudge && (
+            <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-800 leading-snug">
+              ⏱ {cp.perEntryNudge}
+            </div>
+          )}
 
           {/* On-Demand Rate Breakdown Drawer */}
           {showRateDetails && (
@@ -249,40 +301,58 @@ export default function CarparkDetail() {
 
       {/* Adaptive Unified Action Bar (Concept A: Split-Pill) */}
       <div className="flex items-center gap-2 mt-2.5 relative">
-        {showNavMenu && (
-          <>
-            <div
-              className="fixed inset-0 z-40"
-              onClick={() => setShowNavMenu(false)}
-            />
-            <div className="absolute bottom-full mb-2 left-0 right-0 z-50 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.14)] border border-neutral-200/80 p-2 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                Choose Navigation App
+        {showNavMenu &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center p-3 md:p-4 animate-in fade-in duration-150">
+              <div
+                className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+                onClick={() => setShowNavMenu(false)}
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Choose Navigation App"
+                className="relative z-10 w-full max-w-sm bg-white rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] border border-neutral-200/80 p-2.5 flex flex-col gap-1 animate-in slide-in-from-bottom-4 md:zoom-in-95 duration-150"
+              >
+                <div className="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                  Choose Navigation App
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("google")}
+                  className="flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-900 w-full text-left"
+                >
+                  <GoogleMapsIcon className="w-5 h-5 text-[#4285F4]" />
+                  Google Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("apple")}
+                  className="flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-900 w-full text-left"
+                >
+                  <AppleIcon className="w-5 h-5 text-black" />
+                  Apple Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("waze")}
+                  className="flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-900 w-full text-left"
+                >
+                  <WazeIcon className="w-5 h-5 text-[#33CCFF]" />
+                  Waze
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNavMenu(false)}
+                  className="mt-1 py-2.5 rounded-2xl bg-neutral-100 hover:bg-neutral-200/80 text-xs font-bold text-neutral-600 active:scale-[0.98] transition-all"
+                >
+                  Cancel
+                </button>
               </div>
-              <button
-                onClick={() => handleNavigate("google")}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-800 w-full text-left"
-              >
-                <GoogleMapsIcon className="w-5 h-5 text-[#4285F4]" />
-                Google Maps
-              </button>
-              <button
-                onClick={() => handleNavigate("apple")}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-800 w-full text-left"
-              >
-                <AppleIcon className="w-5 h-5 text-black" />
-                Apple Maps
-              </button>
-              <button
-                onClick={() => handleNavigate("waze")}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.98] transition-all text-sm font-semibold text-neutral-800 w-full text-left"
-              >
-                <WazeIcon className="w-5 h-5 text-[#33CCFF]" />
-                Waze
-              </button>
-            </div>
-          </>
-        )}
+            </div>,
+            document.body,
+          )}
 
         {isParkedHere ? (
           <>
@@ -290,11 +360,11 @@ export default function CarparkDetail() {
             <button
               type="button"
               onClick={() => setIsParkedPassOpen(true)}
-              className="flex-1 h-11 px-3 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100/70 text-blue-800 text-[12px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-all truncate"
+              className="flex-1 h-11 px-3 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100/70 text-blue-800 text-[12px] font-bold tracking-tight flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all truncate"
             >
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
               <span className="truncate">
-                Parked {parkedCar?.deck ? `Deck ${parkedCar.deck}` : "Here"} · View Pass
+                Pass · {parkedCar?.deck ? `Deck ${parkedCar.deck}` : "Parked"}
               </span>
             </button>
 

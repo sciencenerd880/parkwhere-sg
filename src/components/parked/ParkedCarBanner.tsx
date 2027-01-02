@@ -72,16 +72,18 @@ export default function ParkedCarBanner() {
         </div>
 
         {/* Mobile Compact Capsule (< sm) */}
-        <div className="flex sm:hidden items-center gap-1.5 text-[11px] font-semibold text-neutral-800 pr-0.5">
+        <div className="flex sm:hidden items-center gap-1 text-[11px] font-semibold text-neutral-800 whitespace-nowrap">
           {parkedCar.deck ? (
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200/60 shrink-0">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200/60 shrink-0">
               {parkedCar.deck}
             </span>
           ) : (
             <span className="text-neutral-700">Parked</span>
           )}
           <span className="text-neutral-300">•</span>
-          <span className="text-neutral-900 font-bold">{estFee}</span>
+          <span className="text-neutral-900 font-bold">
+            {estFee.startsWith("Free") ? "Free" : estFee}
+          </span>
         </div>
 
         {/* Desktop Detailed Block (>= sm) */}

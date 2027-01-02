@@ -8,15 +8,16 @@ import { useParkingStore } from "@/store/useParkingStore"
 import { reverseGeocode } from "@/lib/onemap"
 import { Input } from "@/components/ui/input"
 import { trackEvent } from "@/lib/analytics"
-import { Search, Navigation, RotateCcw, MapPin, Loader2 } from "lucide-react"
+import { Search, Navigation, RotateCcw, MapPin, Loader2, X } from "lucide-react"
 
 export default function SearchBar() {
   const { searchQuery, setSearchQuery, destination, isRefreshing, setIsRefreshing } =
     useParkingStore()
-  const { suggestions, search, selectResult } = useDestinationSearch()
+  const { suggestions, open, setOpen, search, selectResult } = useDestinationSearch()
   const { loadNearbyCarparks } = useNearbyCarparks()
   const { getCurrentLocation, isLocating, error, clearError } =
     useCurrentLocation()
+  const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const skipSearchRef = useRef(false)
 
@@ -43,11 +44,35 @@ export default function SearchBar() {
     search(searchQuery)
   }, [searchQuery, search])
 
+  // Close autocomplete dropdown whenever a destination is selected externally
+  // (e.g. Popular Destinations or Quick chips) and load nearby carparks
   useEffect(() => {
     if (destination) {
+      setOpen(false)
       loadNearbyCarparks()
     }
-  }, [destination, loadNearbyCarparks])
+  }, [destination, loadNearbyCarparks, setOpen])
+
+  // Close dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!open) return
+    const handlePointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handlePointerDown)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [open, setOpen])
 
   const handleCurrentLocation = async () => {
     clearError()
@@ -74,13 +99,19 @@ export default function SearchBar() {
     setIsRefreshing(false)
   }
 
+  const handleClearInput = () => {
+    setSearchQuery("")
+    setOpen(false)
+    inputRef.current?.focus()
+  }
+
   useEffect(() => {
     const placeholders = [
       "Search destination or postal code...",
+      "e.g. i12 Katong",
+      "e.g. Bedok Mall",
       "e.g. ION Orchard",
-      "e.g. Marina Bay Sands",
-      "e.g. 238861 (Postal Code)",
-      "e.g. Changi Airport T3",
+      "e.g. 428802 (Postal Code)",
       "e.g. Tampines Mall",
     ]
     let index = 0
@@ -106,7 +137,7 @@ export default function SearchBar() {
   }
 
   return (
-    <div className="relative w-full">
+    <div ref={containerRef} className="relative w-full z-40">
       <form
         onSubmit={handleSubmit}
         className="relative flex items-center gap-2"
@@ -119,8 +150,21 @@ export default function SearchBar() {
             placeholder="Search destination or postal code..."
             value={searchQuery}
             onChange={(e) => handleQueryChange(e.target.value)}
-            className="w-full h-12 pl-11 pr-12 rounded-full bg-white/95 backdrop-blur-xl border border-neutral-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.06)] text-[14px] font-medium tracking-tight text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-900/10 focus-visible:border-neutral-400 transition-all"
+            onFocus={() => {
+              if (suggestions.length > 0) setOpen(true)
+            }}
+            className="w-full h-12 pl-11 pr-20 rounded-full bg-white/95 backdrop-blur-xl border border-neutral-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.06)] text-[14px] font-medium tracking-tight text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-900/10 focus-visible:border-neutral-400 transition-all"
           />
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearInput}
+              aria-label="Clear search"
+              className="absolute right-12 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 active:scale-95 transition-all"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCurrentLocation}
@@ -153,7 +197,7 @@ export default function SearchBar() {
       </form>
 
       {error && (
-        <div className="absolute top-full left-0 right-0 mt-2.5 bg-white text-neutral-800 text-[13px] px-4 py-3 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] border border-neutral-200/80 font-medium flex items-start gap-2.5 z-50 animate-in fade-in zoom-in-95">
+        <div className="absolute top-full left-0 right-0 mt-2.5 bg-white text-neutral-800 text-[13px] px-4 py-3 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] border border-neutral-200/80 font-medium flex items-start gap-2.5 z-[60] animate-in fade-in zoom-in-95">
           <MapPin className="h-4 w-4 text-tesla-blue shrink-0 mt-0.5" />
           <span className="flex-1 leading-snug">{error.message}</span>
           <button
@@ -167,14 +211,14 @@ export default function SearchBar() {
         </div>
       )}
 
-      {suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.12)] z-50 max-h-72 overflow-y-auto border border-neutral-200/80 p-1.5 animate-in fade-in zoom-in-95 duration-150">
+      {open && suggestions.length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.16)] z-[60] max-h-72 overflow-y-auto border border-neutral-200/90 p-1.5 animate-in fade-in zoom-in-95 duration-150">
           <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
             Suggested Destinations
           </div>
           {suggestions.map((r, i) => (
             <button
-              key={i}
+              key={`${r.name}-${r.lat}-${i}`}
               type="button"
               className="w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl hover:bg-neutral-100 active:scale-[0.99] transition-all"
               onClick={() => handleSelect(r)}

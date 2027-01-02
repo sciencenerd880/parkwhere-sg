@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from "zustand/middleware"
 import type {
   Destination,
   CarparkWithDistance,
+  CarparkSortBy,
+  DayTypeOverride,
   MapViewState,
   UserLocation,
   LocationPermission,
@@ -12,6 +14,7 @@ import { useAuthStore } from "@/store/useAuthStore"
 import { addFavorite, removeFavorite } from "@/lib/favorites"
 import { trackEvent } from "@/lib/analytics"
 import { enrichCarparksWithRates } from "@/lib/carpark-utils"
+import { getNowInSgt } from "@/lib/sgt-time"
 
 // Per-carpark in-flight guard. While a favourite mutation for `carparkNo`
 // is pending, a second `toggleFavorite` for the same carpark early-returns
@@ -57,7 +60,10 @@ interface ParkingStore {
   favorites: string[]
   searchQuery: string
   arrivalTime: string | null
+  dayTypeOverride: DayTypeOverride
   parkingDurationMinutes: number
+  sortBy: CarparkSortBy
+  hideFull: boolean
   parkedCar: ParkedCarSession | null
   isParkedPassOpen: boolean
   isParkedCaptureOpen: boolean
@@ -76,7 +82,10 @@ interface ParkingStore {
   setFavorites: (favorites: string[]) => void
   setSearchQuery: (q: string) => void
   setArrivalTime: (time: string | null) => void
+  setDayTypeOverride: (dayType: DayTypeOverride) => void
   setParkingDurationMinutes: (minutes: number) => void
+  setSortBy: (sortBy: CarparkSortBy) => void
+  setHideFull: (hideFull: boolean) => void
   clearDestination: () => void
   setParkedCar: (session: ParkedCarSession | null) => void
   clearParkedCar: () => void
@@ -104,7 +113,10 @@ export const useParkingStore = create<ParkingStore>()(
   favorites: [],
   searchQuery: "",
   arrivalTime: null,
+  dayTypeOverride: "auto",
   parkingDurationMinutes: 120,
+  sortBy: "nearest",
+  hideFull: false,
 
   setDestination: (dest) => set({ destination: dest, selectedCarpark: null }),
   setSelectedCarpark: (cp) => {
@@ -127,12 +139,13 @@ export const useParkingStore = create<ParkingStore>()(
   setUserLocation: (loc) => set({ userLocation: loc }),
   setLocationPermission: (status) => set({ locationPermission: status }),
   setArrivalTime: (time) => {
-    const { carparks, selectedCarpark, parkingDurationMinutes } = get()
-    const arrDate = time ? new Date(time) : new Date()
+    const { carparks, selectedCarpark, parkingDurationMinutes, dayTypeOverride } = get()
+    const arrDate = time ? new Date(time) : getNowInSgt()
     const updatedCarparks = enrichCarparksWithRates(
       carparks,
       arrDate,
       parkingDurationMinutes,
+      dayTypeOverride,
     )
     const updatedSelected = selectedCarpark
       ? updatedCarparks.find((c) => c.carparkNo === selectedCarpark.carparkNo) ?? null
@@ -143,13 +156,32 @@ export const useParkingStore = create<ParkingStore>()(
       selectedCarpark: updatedSelected,
     })
   },
+  setDayTypeOverride: (dayType) => {
+    const { carparks, selectedCarpark, arrivalTime, parkingDurationMinutes } = get()
+    const arrDate = arrivalTime ? new Date(arrivalTime) : getNowInSgt()
+    const updatedCarparks = enrichCarparksWithRates(
+      carparks,
+      arrDate,
+      parkingDurationMinutes,
+      dayType,
+    )
+    const updatedSelected = selectedCarpark
+      ? updatedCarparks.find((c) => c.carparkNo === selectedCarpark.carparkNo) ?? null
+      : null
+    set({
+      dayTypeOverride: dayType,
+      carparks: updatedCarparks,
+      selectedCarpark: updatedSelected,
+    })
+  },
   setParkingDurationMinutes: (minutes) => {
-    const { carparks, selectedCarpark, arrivalTime } = get()
-    const arrDate = arrivalTime ? new Date(arrivalTime) : new Date()
+    const { carparks, selectedCarpark, arrivalTime, dayTypeOverride } = get()
+    const arrDate = arrivalTime ? new Date(arrivalTime) : getNowInSgt()
     const updatedCarparks = enrichCarparksWithRates(
       carparks,
       arrDate,
       minutes,
+      dayTypeOverride,
     )
     const updatedSelected = selectedCarpark
       ? updatedCarparks.find((c) => c.carparkNo === selectedCarpark.carparkNo) ?? null
@@ -160,6 +192,8 @@ export const useParkingStore = create<ParkingStore>()(
       selectedCarpark: updatedSelected,
     })
   },
+  setSortBy: (sortBy) => set({ sortBy }),
+  setHideFull: (hideFull) => set({ hideFull }),
   toggleFavorite: (carparkNo) => {
     const user = useAuthStore.getState().user
     if (!user) {
@@ -220,6 +254,7 @@ export const useParkingStore = create<ParkingStore>()(
       destination: null,
       selectedCarpark: null,
       carparks: [],
+      searchQuery: "",
       error: null,
     }),
     }),

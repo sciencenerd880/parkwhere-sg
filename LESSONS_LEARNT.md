@@ -13,6 +13,21 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — SG Driver UX Sprint: Pricing Integrity, SGT/Day-of-Week, Per-Entry Nudges, Sort/Filter & Portaled Sheets
+
+- **Symptom:** Multi-persona live audit of `https://parkwhere-sg.vercel.app/` exposed 5 high-impact driver pain points: (1) unmapped LTA commercial malls (Wheelock Place, Tang Plaza, Hilton Orchard, Singapore Flyer) silently fell back to HDB `$0.60/30m` with fake green `Save $4.60` badges, and `0 lots` full carparks also showed `Save` badges; (2) browser UTC clock caused wrong time-of-day rates, no Weekday/Sat/Sun&PH toggle existed, and changing duration closed the open detail card & flashed skeletons; (3) CSS `transform` trapped `fixed inset-0` backdrops on `Choose Navigation App` and `Choose Walking App` on mobile (`390×844`), and popover state leaked across carparks; (4) no Sort (`Nearest/Cheapest/Most Lots`) or `Hide Full` controls; (5) duration bar occluded search autocomplete, `QUICK:` chips didn't trigger search, `Clear` left text stuck, mobile active pass pill clipped `Sign In`, and `user_events` logged `404`.
+- **Root Cause:** `calculateParkingFee` lacked an unmapped-LTA guard; `useNearbyCarparks` had `arrivalTime`/`parkingDurationMinutes` in its `useCallback` deps (causing `SearchBar` to re-fetch LTA on every duration tap); inline `fixed inset-0` backdrops lived inside transformed card/modal containers; and `MapTip`/`SearchBar`/`ParkingTimeControls` lacked z-index and state coordination.
+- **Fix:**
+  - `src/lib/rate-engine.ts` & `src/lib/sgt-time.ts`: Added `getNowInSgt()` SGT clock, `dayTypeOverride` (`auto`/`weekday`/`saturday`/`sunday`), unmapped LTA `rateUnverified` guard, `perEntryNudge` calculator (within 45 mins of cheaper flat-entry windows), and fixed Central Area evening unit-rate label.
+  - `src/lib/carpark-utils.ts`: Added `sortBy` (`nearest`/`cheapest`/`most_lots`) + `hideFull` filtering, suppressed `Save $X` on full/unverified carparks, enabled `Save $X` for cheaper open malls, and stamped live LTA `lastUpdated` timestamps.
+  - `src/store/useParkingStore.ts` & `src/hooks/useNearbyCarparks.ts`: Decoupled duration/time/day changes from LTA re-fetch so rate recalculations happen in-place without closing `selectedCarpark`; cleared `searchQuery` on `clearDestination`.
+  - `src/components/carpark/CarparkDetail.tsx` & `src/components/parked/ParkedCarPassModal.tsx`: Portaled `Choose Navigation App` and `Choose Walking App` to `document.body` with `Cancel` + `Escape`, keyed popover/details state by `carparkNo`, and rendered `perEntryNudge` + `Rates unverified`.
+  - `src/components/search/SearchBar.tsx`, `ParkingTimeControls.tsx`, `MapTip.tsx`, `ParkedCarBanner.tsx`, `CarparkCard.tsx`, `page.tsx`, `analytics.ts`: Added Sort/Hide Full pills, `Today | Mon–Fri | Sat | Sun & PH` schedule pills, inline `×` clear, 1-tap `QUICK:` destinations lifted above attribution, single-line mobile pass pill, `"1 lot"` singularization, and gated optional `user_events`.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 9 test files, 112/112 tests passed).
+- **Lesson:** Never place `position: fixed` backdrops inside transformed cards/drawers—always portal action sheets to `document.body`; never put client-only rate parameters in data-fetching `useCallback` deps; and never apply public HDB fallback rates to unmapped private commercial carparks.
+
+---
+
 ## 2027-01-02 — Destination Search Recovery: Instant Local Mall Index + `/api/search` Nominatim Fallback
 
 - **Symptom:** Typing any destination (e.g., `"i12 Katong"`, `"Bedok Mall"`, `"ION"`, `"428802"`) into the search bar on `https://parkwhere-sg.vercel.app/` produced no autocomplete dropdown and no results on submit.
