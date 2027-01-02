@@ -47,6 +47,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
      - Clear description of feature motivation and changes
      - List of touched files
      - Verification checklist (lint, typecheck, unit tests)
+- **Visual Verification Evidence:** For every UI/UX or live-webapp verification item, capture and embed a dedicated screenshot showing that specific state whenever applicable (e.g., per feature, viewport, modal/popover, nudge, or edge case) rather than only stating `PASS` in text or showing a single catch-all screenshot. Present the screenshots cleanly alongside each verification check in the evidence artifact.
 - **Confirmation Required:** Always stop and confirm with the user before merging PRs or making major destructive changes.
 - **Pushing to GitHub/Vercel:** When the user prompts `push`, push the active branch (or `main`) with all staged and verified changes.
 
