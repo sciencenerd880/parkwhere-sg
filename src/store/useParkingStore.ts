@@ -65,6 +65,7 @@ interface ParkingStore {
   sortBy: CarparkSortBy
   hideFull: boolean
   evOnly: boolean
+  preferredNavApp: "google" | "waze" | "apple"
   parkedCar: ParkedCarSession | null
   isParkedPassOpen: boolean
   isParkedCaptureOpen: boolean
@@ -88,6 +89,7 @@ interface ParkingStore {
   setSortBy: (sortBy: CarparkSortBy) => void
   setHideFull: (hideFull: boolean) => void
   setEvOnly: (evOnly: boolean) => void
+  setPreferredNavApp: (app: "google" | "waze" | "apple") => void
   clearDestination: () => void
   setParkedCar: (session: ParkedCarSession | null) => void
   clearParkedCar: () => void
@@ -120,6 +122,7 @@ export const useParkingStore = create<ParkingStore>()(
   sortBy: "nearest",
   hideFull: false,
   evOnly: false,
+  preferredNavApp: "google",
 
   setDestination: (dest) => set({ destination: dest, selectedCarpark: null }),
   setSelectedCarpark: (cp) => {
@@ -198,6 +201,7 @@ export const useParkingStore = create<ParkingStore>()(
   setSortBy: (sortBy) => set({ sortBy }),
   setHideFull: (hideFull) => set({ hideFull }),
   setEvOnly: (evOnly) => set({ evOnly }),
+  setPreferredNavApp: (app) => set({ preferredNavApp: app }),
   toggleFavorite: (carparkNo) => {
     const user = useAuthStore.getState().user
     if (!user) {
@@ -267,6 +271,7 @@ export const useParkingStore = create<ParkingStore>()(
       storage: createJSONStorage(() => safeStorage),
       partialize: (state) => ({
         parkedCar: state.parkedCar,
+        preferredNavApp: state.preferredNavApp,
       }),
     },
   ),

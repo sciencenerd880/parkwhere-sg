@@ -292,35 +292,53 @@ export default function MapView({ drawerExpanded = false }: { drawerExpanded?: b
       const isMallRatesOnly = status === "unknown" && Boolean(cp.isMall)
       const isUnknown = status === "unknown" && !isMallRatesOnly
       const c = isMallRatesOnly
-        ? { bg: "#5856D6", shadow: "rgba(88, 86, 214, 0.4)" }
+        ? { bg: "#5856D6", shadow: "rgba(88, 86, 214, 0.35)" }
         : STATUS_MUTED[status]
-      const labelText =
-        cp.lotsAvailable !== null
-          ? String(cp.lotsAvailable)
-          : isMallRatesOnly
-            ? "P"
-            : ""
-      
+
+      const hasVerifiedPrice =
+        !cp.rateUnverified &&
+        cp.estimatedCost !== null &&
+        cp.estimatedCost !== undefined
+      const priceText = hasVerifiedPrice
+        ? cp.estimatedCost === 0
+          ? "Free"
+          : `$${cp.estimatedCost!.toFixed(2).replace(/\.00$/, "")}`
+        : null
+
+      let labelText = ""
+      if (cp.lotsAvailable !== null) {
+        if (cp.lotsAvailable === 0) {
+          labelText = "Full"
+        } else if (priceText) {
+          labelText = `${priceText} · ${cp.lotsAvailable}`
+        } else {
+          labelText = `${cp.lotsAvailable}`
+        }
+      } else if (isMallRatesOnly) {
+        labelText = priceText ? priceText : "P"
+      }
+
       const span = el.querySelector(".marker-label") as HTMLElement
       const shimmer = el.querySelector(".marker-shimmer") as HTMLElement
       const ping = el.querySelector(".marker-ping") as HTMLElement | null
 
       span.innerText = isUnknown ? "" : labelText
+      span.style.whiteSpace = "nowrap"
+      span.style.letterSpacing = "-0.01em"
 
       if (isSelected) {
-        // Selected marker: bigger circle, bright colors, shimmering glow, radial sonic ping
         el.classList.remove("scale-100", "hover:scale-110")
         el.classList.add("scale-110", "z-20")
         el.classList.remove("z-10")
         el.style.background = c.bg
-        el.style.border = "3px solid white"
-        el.style.boxShadow = `0 4px 16px ${c.shadow}, 0 0 0 4px rgba(255,255,255,0.4)`
+        el.style.border = "2.5px solid white"
+        el.style.boxShadow = `0 6px 18px ${c.shadow}, 0 0 0 4px rgba(255,255,255,0.45)`
         el.style.opacity = "1"
-        el.style.width = "38px"
+        el.style.width = "auto"
         el.style.minWidth = "38px"
-        el.style.height = "38px"
-        el.style.padding = "0"
-        span.style.fontSize = isUnknown ? "0px" : isMallRatesOnly ? "14px" : labelText.length >= 3 ? "11px" : "13px"
+        el.style.height = "30px"
+        el.style.padding = isUnknown ? "0" : "0 10px"
+        span.style.fontSize = isUnknown ? "0px" : "12px"
         span.style.color = "white"
         shimmer.classList.add("animate-shimmer")
         shimmer.classList.remove("opacity-0")
@@ -330,22 +348,21 @@ export default function MapView({ drawerExpanded = false }: { drawerExpanded?: b
           ping.style.borderWidth = "2px"
           ping.style.borderStyle = "solid"
           ping.classList.remove("animate-sonic-ping")
-          void ping.offsetWidth // force reflow to restart animation on re-selection
+          void ping.offsetWidth
           ping.classList.add("animate-sonic-ping")
         }
       } else {
-        // Unselected nearby markers: retain color but dim if another is selected
         el.classList.remove("scale-110", "z-20")
         el.classList.add("scale-100", "z-10", "hover:scale-110")
         el.style.background = c.bg
         el.style.border = "2px solid white"
         el.style.boxShadow = `0 2px 8px ${c.shadow}`
-        el.style.opacity = selectedCarpark ? "0.4" : "0.95"
-        el.style.width = "28px"
+        el.style.opacity = selectedCarpark ? "0.4" : "0.96"
+        el.style.width = "auto"
         el.style.minWidth = "28px"
-        el.style.height = "28px"
-        el.style.padding = "0"
-        span.style.fontSize = isUnknown ? "0px" : isMallRatesOnly ? "11px" : labelText.length >= 3 ? "9px" : "10px"
+        el.style.height = "26px"
+        el.style.padding = isUnknown ? "0" : "0 8px"
+        span.style.fontSize = isUnknown ? "0px" : "11px"
         span.style.color = "white"
         shimmer.classList.remove("animate-shimmer")
         shimmer.classList.add("opacity-0")
