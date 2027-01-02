@@ -92,6 +92,7 @@ interface ParkingStore {
   setPreferredNavApp: (app: "google" | "waze" | "apple") => void
   clearDestination: () => void
   setParkedCar: (session: ParkedCarSession | null) => void
+  adjustParkedTime: (deltaMinutes: number) => void
   clearParkedCar: () => void
   setIsParkedPassOpen: (open: boolean) => void
   setIsParkedCaptureOpen: (open: boolean) => void
@@ -119,7 +120,7 @@ export const useParkingStore = create<ParkingStore>()(
   arrivalTime: null,
   dayTypeOverride: "auto",
   parkingDurationMinutes: 120,
-  sortBy: "nearest",
+  sortBy: "smart",
   hideFull: false,
   evOnly: false,
   preferredNavApp: "google",
@@ -250,6 +251,20 @@ export const useParkingStore = create<ParkingStore>()(
       })
     }
     set({ parkedCar: session })
+  },
+  adjustParkedTime: (deltaMinutes) => {
+    const current = get().parkedCar
+    if (!current) return
+    const nextMs = Math.min(
+      Date.now(),
+      new Date(current.parkedAt).getTime() + deltaMinutes * 60_000,
+    )
+    set({
+      parkedCar: {
+        ...current,
+        parkedAt: new Date(nextMs).toISOString(),
+      },
+    })
   },
   clearParkedCar: () => {
     trackEvent("carpark_ended_parked")

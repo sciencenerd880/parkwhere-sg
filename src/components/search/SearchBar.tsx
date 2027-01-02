@@ -8,11 +8,10 @@ import { useParkingStore } from "@/store/useParkingStore"
 import { reverseGeocode } from "@/lib/onemap"
 import { Input } from "@/components/ui/input"
 import { trackEvent } from "@/lib/analytics"
-import { Search, Navigation, RotateCcw, MapPin, Loader2, X } from "lucide-react"
+import { Search, Navigation, MapPin, Loader2, X } from "lucide-react"
 
 export default function SearchBar() {
-  const { searchQuery, setSearchQuery, destination, isRefreshing, setIsRefreshing } =
-    useParkingStore()
+  const { searchQuery, setSearchQuery, destination } = useParkingStore()
   const { suggestions, open, setOpen, search, selectResult } = useDestinationSearch()
   const { loadNearbyCarparks } = useNearbyCarparks()
   const { getCurrentLocation, isLocating, error, clearError } =
@@ -41,16 +40,27 @@ export default function SearchBar() {
       skipSearchRef.current = false
       return
     }
-    search(searchQuery)
-  }, [searchQuery, search])
-
-  // Close autocomplete dropdown whenever a destination is selected externally
-  // (e.g. Popular Destinations or Quick chips) and load nearby carparks
-  useEffect(() => {
-    if (destination) {
+    // Never re-open suggestions when searchQuery was set by selecting a destination
+    // (e.g. Popular Destinations or Quick chips)
+    const activeLabel = (destination?.name || destination?.address || "").trim().toLowerCase()
+    if (activeLabel && searchQuery.trim().toLowerCase() === activeLabel) {
       setOpen(false)
-      loadNearbyCarparks()
+      return
     }
+    search(searchQuery)
+  }, [searchQuery, destination, search, setOpen])
+
+  // Close autocomplete dropdown whenever a destination is selected and load nearby carparks
+  useEffect(() => {
+    if (!destination) return
+    setOpen(false)
+    loadNearbyCarparks()
+
+    // Silent 60-second background telemetry refresh (updates lots & EV bays without skeleton flash)
+    const interval = setInterval(() => {
+      loadNearbyCarparks({ silent: true })
+    }, 60_000)
+    return () => clearInterval(interval)
   }, [destination, loadNearbyCarparks, setOpen])
 
   // Close dropdown on outside click or Escape key
@@ -90,13 +100,6 @@ export default function SearchBar() {
     skipSearchRef.current = true
     setSearchQuery(result.name)
     selectResult(result)
-  }
-
-  const handleRefresh = async () => {
-    if (!destination) return
-    setIsRefreshing(true)
-    await loadNearbyCarparks()
-    setIsRefreshing(false)
   }
 
   const handleClearInput = () => {
@@ -143,7 +146,7 @@ export default function SearchBar() {
         className="relative flex items-center gap-2"
       >
         <div className="relative flex-1 group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 group-focus-within:text-neutral-900 transition-colors" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500 group-focus-within:text-neutral-900 transition-colors" />
           <Input
             ref={inputRef}
             type="text"
@@ -179,21 +182,6 @@ export default function SearchBar() {
             )}
           </button>
         </div>
-        {destination && (
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="shrink-0 h-12 w-12 flex items-center justify-center rounded-full bg-white/95 backdrop-blur-xl border border-neutral-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.06)] text-neutral-600 hover:text-neutral-900 transition-all disabled:opacity-50 active:scale-95"
-            title="Refresh availability"
-          >
-            <RotateCcw
-              className={`h-4 w-4 ${
-                isRefreshing ? "animate-spin" : ""
-              }`}
-            />
-          </button>
-        )}
       </form>
 
       {error && (

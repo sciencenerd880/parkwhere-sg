@@ -34,19 +34,33 @@ function formatElapsed(parkedAt: string): string {
   return remMin === 0 ? `${hrs}h ago` : `${hrs}h ${remMin}m ago`
 }
 
-function calculateEstimatedHdbFee(parkedAt: string): { fee: string; note: string } {
-  const diffMs = Date.now() - new Date(parkedAt).getTime()
-  const diffMin = Math.max(0, Math.floor(diffMs / 60000))
+function calculateEstimatedHdbFee(parkedAt: string): {
+  fee: string
+  note: string
+  countdown: string
+} {
+  const diffMs = Math.max(0, Date.now() - new Date(parkedAt).getTime())
+  const diffMin = Math.floor(diffMs / 60000)
 
-  if (diffMin <= 10) {
-    return { fee: "Free", note: "Within 10-min grace period" }
+  if (diffMin < 10) {
+    const minsLeft = 10 - diffMin
+    return {
+      fee: "Free",
+      note: "Within 10-min grace period",
+      countdown: `Free exit ends in ${minsLeft}m`,
+    }
   }
 
   const halfHourBlocks = Math.ceil(diffMin / 30)
   const fee = (halfHourBlocks * 0.6).toFixed(2)
+  const minsToNextBlock = halfHourBlocks * 30 - diffMin
   return {
     fee: `$${fee}`,
     note: `$0.60 per 30 mins (${halfHourBlocks} blocks)`,
+    countdown:
+      minsToNextBlock > 0
+        ? `Next +$0.60 in ${minsToNextBlock}m`
+        : "Next +$0.60 shortly",
   }
 }
 
@@ -114,8 +128,13 @@ function InlineHesitationDeleteButton({ onConfirm }: { onConfirm: () => void }) 
 }
 
 export default function ParkedCarPassModal() {
-  const { parkedCar, isParkedPassOpen, setIsParkedPassOpen, clearParkedCar } =
-    useParkingStore()
+  const {
+    parkedCar,
+    isParkedPassOpen,
+    setIsParkedPassOpen,
+    clearParkedCar,
+    adjustParkedTime,
+  } = useParkingStore()
   const [showPhotoFullscreen, setShowPhotoFullscreen] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
   const [showNavOptions, setShowNavOptions] = useState(false)
@@ -131,7 +150,7 @@ export default function ParkedCarPassModal() {
 
   const elapsed = formatElapsed(parkedCar.parkedAt)
   const fullTime = formatFullTime(parkedCar.parkedAt)
-  const { fee, note } = calculateEstimatedHdbFee(parkedCar.parkedAt)
+  const { fee, note, countdown } = calculateEstimatedHdbFee(parkedCar.parkedAt)
 
   const handleWalk = (app: "google" | "apple") => {
     const { lat, lng } = parkedCar
@@ -212,33 +231,57 @@ export default function ParkedCarPassModal() {
         {/* Pass Body */}
         <div className="px-5 py-4 overflow-y-auto space-y-4">
           {/* Hero Duration Header */}
-          <div className="bg-neutral-50/90 rounded-2xl p-4 border border-neutral-200/60 flex items-center justify-between shadow-2xs">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 block mb-0.5">
-                Parked Duration
-              </span>
-              <h2
-                id="parked-pass-title"
-                className="text-[26px] font-black tracking-tight text-neutral-900 leading-none tabular-nums"
-              >
-                {elapsed}
-              </h2>
-              <p className="text-[11px] font-medium text-neutral-400 mt-1 flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                Since {fullTime}
-              </p>
+          <div className="bg-neutral-50/90 rounded-2xl p-4 border border-neutral-200/60 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 block mb-0.5">
+                  Parked Duration
+                </span>
+                <h2
+                  id="parked-pass-title"
+                  className="text-[26px] font-black tracking-tight text-neutral-900 leading-none tabular-nums"
+                >
+                  {elapsed}
+                </h2>
+                <p className="text-[11px] font-medium text-neutral-400 mt-1 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Since {fullTime} (SGT)
+                </p>
+              </div>
+
+              <div className="text-right">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 block mb-0.5">
+                  Est. Fee
+                </span>
+                <span className="text-[24px] font-black tracking-tight text-[#007AFF] leading-none tabular-nums">
+                  {fee}
+                </span>
+                <p className="text-[10px] font-medium text-neutral-400 mt-1">
+                  {note}
+                </p>
+              </div>
             </div>
 
-            <div className="text-right">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 block mb-0.5">
-                Est. Fee
+            {/* Live Countdown + Entry Time Offset */}
+            <div className="mt-3 pt-2.5 border-t border-neutral-200/60 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-full tabular-nums">
+                ⏱ {countdown}
               </span>
-              <span className="text-[24px] font-black tracking-tight text-[#007AFF] leading-none tabular-nums">
-                {fee}
-              </span>
-              <p className="text-[10px] font-medium text-neutral-400 mt-1">
-                {note}
-              </p>
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-medium text-neutral-400 mr-0.5">
+                  Entered earlier:
+                </span>
+                {[-5, -10, -15].map((delta) => (
+                  <button
+                    key={delta}
+                    type="button"
+                    onClick={() => adjustParkedTime(delta)}
+                    className="px-1.5 py-0.5 rounded-md bg-white border border-neutral-200 text-[10.5px] font-semibold text-neutral-700 hover:bg-neutral-100 active:scale-95 transition-all tabular-nums"
+                  >
+                    {delta}m
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
