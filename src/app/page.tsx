@@ -123,9 +123,15 @@ function PanelHeader({ count }: { count: number }) {
   return (
     <div className="shrink-0 border-b border-neutral-100">
       <div className="flex items-center justify-between px-4 pt-3 pb-2">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-          Nearby Carparks ({count})
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
+            Nearby Carparks ({count})
+          </p>
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Live
+          </span>
+        </div>
         <button
           type="button"
           onClick={clearDestination}
@@ -141,10 +147,13 @@ function PanelHeader({ count }: { count: number }) {
           <select
             value={sortBy}
             onChange={(e) =>
-              setSortBy(e.target.value as "nearest" | "cheapest" | "most_lots")
+              setSortBy(
+                e.target.value as "smart" | "nearest" | "cheapest" | "most_lots",
+              )
             }
             className="appearance-none bg-neutral-100 hover:bg-neutral-200/70 text-neutral-800 text-[11.5px] font-semibold pl-3 pr-7 py-1.5 rounded-full border border-transparent focus:outline-none focus:ring-2 focus:ring-neutral-900/10 cursor-pointer transition-colors"
           >
+            <option value="smart">Sort: Smart</option>
             <option value="nearest">Sort: Nearest</option>
             <option value="cheapest">Sort: Cheapest</option>
             <option value="most_lots">Sort: Most Lots</option>

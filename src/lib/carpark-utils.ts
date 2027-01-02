@@ -17,6 +17,31 @@ export interface FilterCarparksOptions {
   evOnly?: boolean
 }
 
+function smartScore(cp: CarparkWithDistance): number {
+  // Lower score = better recommendation for SG drivers
+  let score = cp.distance * 10 // 0.1 km = +1.0
+
+  // Strongly penalize full (0 lots) carparks so they sink to the bottom
+  if (cp.lotsAvailable === 0) {
+    score += 100
+  } else if (cp.lotsAvailable !== null && cp.lotsAvailable <= 4) {
+    score += 4.5 // very limited / filling fast
+  } else if (cp.lotsAvailable !== null && cp.lotsAvailable <= 15) {
+    score += 1.5
+  } else if (cp.lotsAvailable === null) {
+    score += 1.0 // slight preference for live-confirmed open lots over unknown
+  }
+
+  // Factor in verified parking cost (every $2 ≈ +1.0)
+  if (!cp.rateUnverified && cp.estimatedCost !== null && cp.estimatedCost !== undefined) {
+    score += cp.estimatedCost * 0.5
+  } else {
+    score += 2.5
+  }
+
+  return score
+}
+
 export function filterCarparks(
   carparks: CarparkWithDistance[],
   options: FilterCarparksOptions = {},
@@ -29,7 +54,9 @@ export function filterCarparks(
     return true
   })
 
-  if (sortBy === "cheapest") {
+  if (sortBy === "smart") {
+    list = list.sort((a, b) => smartScore(a) - smartScore(b))
+  } else if (sortBy === "cheapest") {
     list = list.sort((a, b) => {
       const aFull = a.lotsAvailable === 0 ? 1 : 0
       const bFull = b.lotsAvailable === 0 ? 1 : 0
@@ -94,6 +121,7 @@ export function enrichCarparksWithRates(
       mallId: feeResult.mallId ?? cp.mallId,
       entranceLabel: cp.entranceLabel ?? feeResult.entranceLabel,
       remarks: feeResult.remarks,
+      gracePeriodMins: feeResult.gracePeriodMins,
       perEntryNudge: feeResult.perEntryNudge ?? null,
       rateUnverified: feeResult.rateUnverified ?? false,
       savingsVsNearbyMall: null as number | null,

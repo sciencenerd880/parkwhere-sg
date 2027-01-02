@@ -7,7 +7,7 @@ import { useParkingStore } from "@/store/useParkingStore"
 import { filterCarparks, getAvailabilityStatus } from "@/lib/carpark-utils"
 
 const CARTO_POSITRON_VECTOR_STYLE =
-  "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+  "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
 
 const getMapPadding = (opts: { hasDestination: boolean; hasSelectedCarpark: boolean; drawerExpanded: boolean }) => {
   if (typeof window === "undefined") return { top: 0, bottom: 0, left: 0, right: 0 }

@@ -180,5 +180,8 @@ describe("SG Driver UX Sprint — Accurate Pricing, Nudges, Day Override & Sorti
     expect(
       filterCarparks(list, { sortBy: "most_lots" }).map((c) => c.carparkNo),
     ).toEqual(["C", "B", "A"])
+    expect(
+      filterCarparks(list, { sortBy: "smart" }).map((c) => c.carparkNo),
+    ).toEqual(["B", "C", "A"])
   })
 })

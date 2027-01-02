@@ -249,13 +249,16 @@ export default function CarparkDetail() {
           </div>
         </div>
 
-        {/* Compact Rate Summary + On-Demand Breakdown Toggle */}
+        {/* Compact Rate Summary + Grace Period + On-Demand Breakdown Toggle */}
         {(cp.rateSummary || hasExtraRateDetails) && (
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="text-[12px] font-medium text-neutral-500 truncate">
               {cp.rateUnverified
                 ? "Check onsite gantry signage"
                 : cp.rateSummary || "Standard rate"}
+              {!cp.rateUnverified && cp.gracePeriodMins
+                ? ` · ${cp.gracePeriodMins}m grace`
+                : ""}
             </span>
             {hasExtraRateDetails && (
               <button

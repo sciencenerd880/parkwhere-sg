@@ -13,6 +13,20 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — Flagship Redesign Wave 2: Voyager Basemap, Smart Pick Ranking, Silent Auto-Refresh & Live Pass Countdown
+
+- **Symptom:** After Wave 1, clicking Popular Destinations still left `Suggested Destinations` open over the map; the CARTO Positron basemap had low contrast in daylight; `Now • 2h` duplicated the active `2h` duration chip; a detached Refresh button required manual taps; full carparks weren't automatically ranked below open affordable spots by default; and the Active Parking Pass lacked a live grace/next-block countdown or entry-time adjustment.
+- **Root Cause:** `SearchBar` re-triggered `search(searchQuery)` when `setSearchQuery` was called externally by Popular/Quick chips; `MapView` used `positron-gl-style`; `useNearbyCarparks` had no silent polling mode; and `sortBy` defaulted to strict distance (`nearest`).
+- **Fix:**
+  - `src/components/map/MapView.tsx`: Switched basemap to **CARTO Voyager** (`voyager-gl-style`) for crisp daylight road casings, tinted water, and green parks.
+  - `src/components/search/SearchBar.tsx`, `ParkingTimeControls.tsx`, `src/hooks/useNearbyCarparks.ts`: Fixed autocomplete re-open when `searchQuery` matches the active destination, added 60-second silent background polling (`{ silent: true }`) that preserves `selectedCarpark`, removed the detached Refresh button (replaced with a subtle `● Live` badge in `PanelHeader`), and removed duplicate duration text from the `Now` pill.
+  - `src/lib/carpark-utils.ts`, `src/store/useParkingStore.ts`, `src/app/page.tsx`, `CarparkList.tsx`, `CarparkCard.tsx`: Added **`Sort: Smart`** default ranking (balancing proximity, verified price, and live availability while demoting `0 lots`) with a subtle `Best Pick` tag on the #1 open result.
+  - `src/components/carpark/CarparkDetail.tsx` & `src/components/parked/ParkedCarPassModal.tsx`: Surfaced `gracePeriodMins` (`· 10m grace`) inline in `CarparkDetail`, and added a live Grace / Next-Block countdown (`⏱ Free exit ends in 10m` / `Next +$0.60 in 18m`) plus `-5m / -10m / -15m` entry-time adjustment buttons (`adjustParkedTime`) in `ParkedCarPassModal`.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 11 test files, 120/120 tests passed).
+- **Lesson:** Guard search-input `useEffect` against programmatic destination selections so quick-launch shortcuts never leave autocomplete dropdowns hovering over the map.
+
+---
+
 ## 2027-01-02 — Flagship Waze-Grade UI/UX Redesign (Wave 1): Clean Telemetry, Flattened Cards, Price Pill Pins & Sticky Mobile Cockpit
 
 - **Symptom:** Senior Waze UI/UX designer audit identified text bloat and "AI-generated SaaS" feel: 4-layer nested boxes inside `CarparkDetail`, raw ACRA legal strings (`FASTPARKNCHARGE PTE. LTD.`, `SP MOBILITY PTE. LTD.`) self-truncating in the EV card, `.slice(0, 4)` silently dropping chargers so bay counts didn't sum, backend schema leakage (`LTA`/`URA`, duplicate `MALL` badges, `ANGULLIA PARK OFF ST`), `Hide Fu...` clipping on `390px` mobile, `Navigate` pushed off-screen on mobile, and bare green circle pins hiding prices on the map.

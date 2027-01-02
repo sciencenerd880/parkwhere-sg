@@ -9,6 +9,7 @@ import { formatCarparkTitle, formatDistance } from "@/lib/formatters"
 interface CarparkCardProps {
   carpark: CarparkWithDistance
   isSelected: boolean
+  isBestPick?: boolean
   onSelect: (cp: CarparkWithDistance) => void
   index?: number
 }
@@ -42,6 +43,7 @@ const statusConfig: Record<
 export default function CarparkCard({
   carpark,
   isSelected,
+  isBestPick = false,
   onSelect,
   index = 0,
 }: CarparkCardProps) {
@@ -65,10 +67,17 @@ export default function CarparkCard({
     >
       {/* Left Column: Consistent 3-Line Glance Hierarchy */}
       <div className="flex-1 min-w-0">
-        {/* Line 1: Clean Human Title */}
-        <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900 truncate leading-snug">
-          {displayTitle}
-        </h3>
+        {/* Line 1: Clean Human Title + Optional Best Pick Tag */}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900 truncate leading-snug">
+            {displayTitle}
+          </h3>
+          {isBestPick && (
+            <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold tracking-tight bg-blue-50 text-[#007AFF]">
+              Best Pick
+            </span>
+          )}
+        </div>
 
         {/* Line 2: Approach / Distance / Savings */}
         <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-neutral-500 min-w-0">

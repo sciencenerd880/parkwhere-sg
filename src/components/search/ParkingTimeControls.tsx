@@ -127,8 +127,8 @@ export default function ParkingTimeControls() {
             )}
           />
           <span>
-            {activeDayOption?.shortLabel ? `${activeDayOption.shortLabel} • ` : ""}
-            {arrivalTime ? formatTimeString(effectiveArrivalDate) : "Now"} • {durationDisplay.primary}
+            {activeDayOption?.shortLabel ? `${activeDayOption.shortLabel} · ` : ""}
+            {arrivalTime ? formatTimeString(effectiveArrivalDate) : "Now"}
           </span>
           <ChevronDown
             className={cn(

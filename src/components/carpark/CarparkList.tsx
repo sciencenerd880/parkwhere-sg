@@ -108,6 +108,7 @@ export default function CarparkList({
           key={cp.carparkNo}
           carpark={cp}
           index={i}
+          isBestPick={sortBy === "smart" && i === 0 && cp.lotsAvailable !== 0}
           isSelected={cp.carparkNo === selectedCarpark?.carparkNo}
           onSelect={handleSelect}
         />

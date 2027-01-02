@@ -24,7 +24,7 @@ export type AvailabilityStatus =
 
 export type DayTypeOverride = "auto" | "weekday" | "saturday" | "sunday"
 
-export type CarparkSortBy = "nearest" | "cheapest" | "most_lots"
+export type CarparkSortBy = "smart" | "nearest" | "cheapest" | "most_lots"
 
 export interface EvConnectorGroup {
   plugType: string
@@ -93,6 +93,7 @@ export interface CarparkWithDistance {
   entranceLabel?: string
   hasEntrancePin?: boolean
   remarks?: string
+  gracePeriodMins?: number
   savingsVsNearbyMall?: number | null
   perEntryNudge?: string | null
   rateUnverified?: boolean
