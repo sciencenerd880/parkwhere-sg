@@ -6,8 +6,8 @@ import type { CarparkWithDistance } from "@/types"
 describe("SG Driver UX Sprint — Accurate Pricing, Nudges, Day Override & Sorting", () => {
   it("never applies HDB $0.60/30m fallback to unmapped LTA commercial carparks", () => {
     const result = calculateParkingFee(
-      "Wheelock Place",
-      "WHEELOCK_1",
+      "Unmapped Commercial Tower",
+      "UNMAPPED_TOWER_1",
       "LTA",
       new Date("2026-09-01T14:00:00"),
       120,
@@ -57,7 +57,7 @@ describe("SG Driver UX Sprint — Accurate Pricing, Nudges, Day Override & Sorti
       },
       {
         carparkNo: "UNMAPPED_MALL",
-        address: "Wheelock Place",
+        address: "Unmapped Commercial Tower",
         lat: 1.352,
         lng: 103.944,
         agency: "LTA",

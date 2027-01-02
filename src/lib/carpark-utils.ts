@@ -225,12 +225,21 @@ export function mapToCarparkWithDistance(
     )
     if (dist > SEARCH_RADIUS_KM) continue
 
+    const venueAgency =
+      mall.category === "hospital"
+        ? "Hospital"
+        : mall.category === "polyclinic"
+          ? "Polyclinic"
+          : mall.category === "medical"
+            ? "Medical"
+            : "Mall"
+
     combined.push({
       carparkNo: `MALL_${mall.id}`,
       address: `${mall.name} Car Park`,
       lat: mall.entranceLat,
       lng: mall.entranceLng,
-      agency: "Mall",
+      agency: venueAgency,
       distance: dist,
       lotsAvailable: null,
       totalLots: null,

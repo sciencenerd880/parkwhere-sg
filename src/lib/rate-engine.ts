@@ -53,6 +53,22 @@ export function isCentralArea(address: string, carparkNo: string): boolean {
   return CENTRAL_AREA_KEYWORDS.some((kw) => upperAddr.includes(kw))
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function matchesKeyword(text: string, keyword: string): boolean {
+  const kw = keyword.trim().toUpperCase()
+  // Ignore 1–2 char abbreviations (e.g. "AH", "WH", "RH") for LTA/HDB carpark matching;
+  // they remain searchable in mall-search.ts without hijacking HDB carpark IDs like AH1.
+  if (kw.length < 3) return false
+  if (kw.length <= 5) {
+    const pattern = new RegExp(`(^|[^A-Z0-9])${escapeRegex(kw)}([^A-Z0-9]|$)`)
+    return pattern.test(text)
+  }
+  return text.includes(kw)
+}
+
 export function matchMall(
   address: string,
   carparkNo: string,
@@ -66,7 +82,7 @@ export function matchMall(
 
   const text = `${address} ${carparkNo}`.toUpperCase()
   for (const mall of MALL_DATABASE) {
-    if (mall.keywords.some((kw) => text.includes(kw.toUpperCase()))) {
+    if (mall.keywords.some((kw) => matchesKeyword(text, kw))) {
       return mall
     }
   }

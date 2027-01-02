@@ -2,6 +2,12 @@ import type { MallRateConfig, TimeBandRate } from "./mall-types"
 import { eastMallsData } from "./malls-east"
 import { northEastMallsData } from "./malls-northeast"
 import { northMallsData } from "./malls-north"
+import { westMallsData } from "./malls-west"
+import { centralOrchardMallsData } from "./malls-central-orchard"
+import { centralSouthMallsData } from "./malls-central-south"
+import { publicHospitalsData } from "./healthcare-hospitals-public"
+import { privateHospitalsData } from "./healthcare-hospitals-private"
+import { polyclinicsData } from "./healthcare-polyclinics"
 
 export type { MallRateConfig, TimeBandRate }
 
@@ -1835,4 +1841,10 @@ export const mallRatesData: MallRateConfig[] = [
   ...eastMallsData,
   ...northEastMallsData,
   ...northMallsData,
+  ...westMallsData,
+  ...centralOrchardMallsData,
+  ...centralSouthMallsData,
+  ...publicHospitalsData,
+  ...privateHospitalsData,
+  ...polyclinicsData,
 ]
