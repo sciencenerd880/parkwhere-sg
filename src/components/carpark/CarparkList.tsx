@@ -18,6 +18,8 @@ export default function CarparkList({
     isLoading,
     sortBy,
     hideFull,
+    evOnly,
+    setEvOnly,
   } = useParkingStore()
 
   const handleSelect = (cp: CarparkWithDistance) => {
@@ -53,7 +55,7 @@ export default function CarparkList({
     )
   }
 
-  const visible = filterCarparks(carparks, { sortBy, hideFull }).filter(
+  const visible = filterCarparks(carparks, { sortBy, hideFull, evOnly }).filter(
     (cp) => cp.carparkNo !== excludeCarparkNo,
   )
 
@@ -79,11 +81,22 @@ export default function CarparkList({
           </svg>
         </div>
         <p className="text-neutral-900 text-[14px] font-bold uppercase tracking-wider">
-          No Carparks Found
+          {evOnly ? "No EV Chargers Found" : "No Carparks Found"}
         </p>
         <p className="text-neutral-500 text-xs font-normal mt-1 max-w-[240px]">
-          No parking availability reported within this destination vicinity.
+          {evOnly
+            ? "No live EV charging stations matched within this destination vicinity."
+            : "No parking availability reported within this destination vicinity."}
         </p>
+        {evOnly && (
+          <button
+            type="button"
+            onClick={() => setEvOnly(false)}
+            className="mt-3 px-3.5 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold active:scale-95 transition-all"
+          >
+            Show all carparks
+          </button>
+        )}
       </div>
     )
   }

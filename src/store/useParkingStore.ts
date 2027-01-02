@@ -64,6 +64,7 @@ interface ParkingStore {
   parkingDurationMinutes: number
   sortBy: CarparkSortBy
   hideFull: boolean
+  evOnly: boolean
   parkedCar: ParkedCarSession | null
   isParkedPassOpen: boolean
   isParkedCaptureOpen: boolean
@@ -86,6 +87,7 @@ interface ParkingStore {
   setParkingDurationMinutes: (minutes: number) => void
   setSortBy: (sortBy: CarparkSortBy) => void
   setHideFull: (hideFull: boolean) => void
+  setEvOnly: (evOnly: boolean) => void
   clearDestination: () => void
   setParkedCar: (session: ParkedCarSession | null) => void
   clearParkedCar: () => void
@@ -117,6 +119,7 @@ export const useParkingStore = create<ParkingStore>()(
   parkingDurationMinutes: 120,
   sortBy: "nearest",
   hideFull: false,
+  evOnly: false,
 
   setDestination: (dest) => set({ destination: dest, selectedCarpark: null }),
   setSelectedCarpark: (cp) => {
@@ -194,6 +197,7 @@ export const useParkingStore = create<ParkingStore>()(
   },
   setSortBy: (sortBy) => set({ sortBy }),
   setHideFull: (hideFull) => set({ hideFull }),
+  setEvOnly: (evOnly) => set({ evOnly }),
   toggleFavorite: (carparkNo) => {
     const user = useAuthStore.getState().user
     if (!user) {

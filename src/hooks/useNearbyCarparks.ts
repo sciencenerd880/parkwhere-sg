@@ -2,6 +2,10 @@ import { useCallback } from "react"
 import { useParkingStore } from "@/store/useParkingStore"
 import { fetchAllLtaCarparks } from "@/lib/lta-api"
 import { mapToCarparkWithDistance } from "@/lib/carpark-utils"
+import {
+  attachEvChargingToCarparks,
+  fetchNearbyEvStations,
+} from "@/lib/ev-charging"
 import { getNowInSgt } from "@/lib/sgt-time"
 
 export function useNearbyCarparks() {
@@ -19,7 +23,11 @@ export function useNearbyCarparks() {
     setSelectedCarpark(null)
 
     try {
-      const allCarparks = await fetchAllLtaCarparks()
+      const [allCarparks, evData] = await Promise.all([
+        fetchAllLtaCarparks(),
+        fetchNearbyEvStations(destination.lat, destination.lng, 1.2),
+      ])
+
       const { arrivalTime, parkingDurationMinutes, dayTypeOverride } =
         useParkingStore.getState()
       const arrDate = arrivalTime ? new Date(arrivalTime) : getNowInSgt()
@@ -31,7 +39,12 @@ export function useNearbyCarparks() {
         parkingDurationMinutes,
         dayTypeOverride,
       )
-      setCarparks(nearby)
+      const withEv = attachEvChargingToCarparks(
+        nearby,
+        evData.stations,
+        evData.lastUpdated,
+      )
+      setCarparks(withEv)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load parking data",
