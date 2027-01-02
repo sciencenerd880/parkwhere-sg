@@ -26,6 +26,53 @@ export type DayTypeOverride = "auto" | "weekday" | "saturday" | "sunday"
 
 export type CarparkSortBy = "nearest" | "cheapest" | "most_lots"
 
+export interface EvConnectorGroup {
+  plugType: string
+  powerType: "AC" | "DC" | "Unknown"
+  powerKw: number | null
+  available: number
+  total: number
+  priceKwh: number | null
+  operator: string
+}
+
+export interface EvChargingInfo {
+  availableLots: number
+  totalLots: number
+  hasFastDc: boolean
+  maxPowerKw: number | null
+  acTotal: number
+  dcTotal: number
+  operators: string[]
+  minPriceKwh: number | null
+  maxPriceKwh: number | null
+  position?: string
+  operationHours?: string
+  connectors: EvConnectorGroup[]
+  lastUpdated: string | null
+}
+
+export interface EvStation {
+  id: string
+  name: string
+  address: string
+  postalCode: string
+  lat: number
+  lng: number
+  availableLots: number
+  totalLots: number
+  hasFastDc: boolean
+  maxPowerKw: number | null
+  acTotal: number
+  dcTotal: number
+  operators: string[]
+  minPriceKwh: number | null
+  maxPriceKwh: number | null
+  position: string
+  operationHours: string
+  connectors: EvConnectorGroup[]
+}
+
 export interface CarparkWithDistance {
   carparkNo: string
   address: string
@@ -49,6 +96,7 @@ export interface CarparkWithDistance {
   savingsVsNearbyMall?: number | null
   perEntryNudge?: string | null
   rateUnverified?: boolean
+  evCharging?: EvChargingInfo | null
 }
 
 export interface OneMapSearchResult {

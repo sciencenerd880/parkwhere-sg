@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils"
 import { useParkingStore } from "@/store/useParkingStore"
 import { getAvailabilityStatus } from "@/lib/carpark-utils"
 import { buildNavigationUrl } from "@/lib/navigation"
+import { estimateEvChargeForStay } from "@/lib/ev-charging"
 import { AppleIcon, GoogleMapsIcon, WazeIcon } from "@/components/icons"
-import { Car, ChevronDown, ChevronLeft, Clock, CornerUpRight, Heart, MapPin, Navigation } from "lucide-react"
+import { Car, ChevronDown, ChevronLeft, Clock, CornerUpRight, Heart, MapPin, Navigation, Zap } from "lucide-react"
 import { trackEvent } from "@/lib/analytics"
 import HeartAnimation from "./HeartAnimation"
 import Odometer from "@/components/ui/Odometer"
@@ -38,6 +39,7 @@ export default function CarparkDetail() {
     favorites,
     toggleFavorite,
     parkedCar,
+    parkingDurationMinutes,
     setIsParkedCaptureOpen,
     setIsParkedPassOpen,
   } = useParkingStore()
@@ -298,6 +300,131 @@ export default function CarparkDetail() {
           )}
         </div>
       )}
+
+      {/* EV Charging Station Panel (Live LTA EVCBatch 5-min telemetry) */}
+      {cp.evCharging && cp.evCharging.totalLots > 0 && (() => {
+        const ev = cp.evCharging
+        const stayEst = estimateEvChargeForStay(ev, parkingDurationMinutes)
+        const priceLabel =
+          ev.minPriceKwh !== null
+            ? ev.maxPriceKwh !== null && ev.maxPriceKwh > ev.minPriceKwh
+              ? `$${ev.minPriceKwh.toFixed(2)}–$${ev.maxPriceKwh.toFixed(2)}/kWh`
+              : `$${ev.minPriceKwh.toFixed(2)}/kWh`
+            : "Check app"
+        const stayHrs =
+          parkingDurationMinutes % 60 === 0
+            ? `${parkingDurationMinutes / 60}h`
+            : `${Math.floor(parkingDurationMinutes / 60)}h ${parkingDurationMinutes % 60}m`
+
+        return (
+          <div className="mt-2 rounded-xl bg-teal-50/60 border border-teal-200/70 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+                  <Zap className="h-3 w-3 fill-current" />
+                </span>
+                <span className="text-[12px] font-bold text-neutral-900 tracking-tight">
+                  EV Charging
+                </span>
+                {ev.hasFastDc && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-teal-600/10 text-teal-800 border border-teal-600/20">
+                    DC Fast
+                  </span>
+                )}
+              </div>
+
+              <span
+                className={cn(
+                  "px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border",
+                  ev.availableLots > 0
+                    ? "bg-white text-teal-700 border-teal-300/80"
+                    : "bg-amber-50 text-amber-700 border-amber-300/80",
+                )}
+              >
+                {ev.availableLots} / {ev.totalLots} {ev.totalLots === 1 ? "lot" : "lots"} free
+              </span>
+            </div>
+
+            {/* Key EV Decision Specs */}
+            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+              <div className="bg-white/80 rounded-lg px-2 py-1.5 border border-teal-100">
+                <span className="text-[9.5px] font-semibold uppercase tracking-wider text-neutral-400 block">
+                  Max Speed
+                </span>
+                <span className="font-bold text-neutral-900">
+                  {ev.maxPowerKw ? `${Math.round(ev.maxPowerKw)} kW` : "AC/DC"}
+                  {ev.dcTotal > 0 && ev.acTotal > 0
+                    ? ` (${ev.dcTotal} DC · ${ev.acTotal} AC)`
+                    : ev.dcTotal > 0
+                      ? " DC"
+                      : " AC"}
+                </span>
+              </div>
+
+              <div className="bg-white/80 rounded-lg px-2 py-1.5 border border-teal-100">
+                <span className="text-[9.5px] font-semibold uppercase tracking-wider text-neutral-400 block">
+                  Tariff
+                </span>
+                <span className="font-bold text-neutral-900 tabular-nums">
+                  {priceLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Operators & Location / Hours */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-neutral-600">
+              {ev.operators.length > 0 && (
+                <span>
+                  <strong className="font-semibold text-neutral-800">Network:</strong>{" "}
+                  {ev.operators.slice(0, 3).join(", ")}
+                </span>
+              )}
+              {ev.position && (
+                <span>
+                  • <strong className="font-semibold text-neutral-800">Deck:</strong> {ev.position}
+                </span>
+              )}
+              {ev.operationHours && (
+                <span>• {ev.operationHours}</span>
+              )}
+            </div>
+
+            {/* Per-Connector Live Availability Breakdown */}
+            {ev.connectors.length > 0 && (
+              <div className="mt-2 pt-1.5 border-t border-teal-200/60 flex flex-col gap-1">
+                {ev.connectors.slice(0, 4).map((conn, idx) => (
+                  <div
+                    key={`${conn.plugType}-${conn.powerKw}-${conn.operator}-${idx}`}
+                    className="flex items-center justify-between text-[10.5px] tabular-nums"
+                  >
+                    <span className="text-neutral-700 font-medium truncate pr-2">
+                      {conn.plugType}
+                      {conn.powerKw ? ` • ${Math.round(conn.powerKw)} kW` : ""}
+                      {conn.powerType !== "Unknown" ? ` ${conn.powerType}` : ""}
+                      {conn.operator ? ` (${conn.operator})` : ""}
+                    </span>
+                    <span className="shrink-0 font-semibold text-neutral-800">
+                      <span className={conn.available > 0 ? "text-teal-700" : "text-amber-700"}>
+                        {conn.available}/{conn.total} free
+                      </span>
+                      {conn.priceKwh !== null ? ` • $${conn.priceKwh.toFixed(2)}` : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Stay-Based Charge Estimate & Idle Fee Reminder */}
+            {stayEst && (
+              <p className="mt-2 text-[10px] text-teal-900/80 bg-white/75 rounded-lg px-2 py-1.5 border border-teal-100 leading-snug">
+                ⚡ Est. for {stayHrs} stay: <strong>+{stayEst.kwh} kWh</strong>
+                {stayEst.estCost !== null ? ` (~$${stayEst.estCost.toFixed(2)})` : ""}
+                {" • "}Unplug promptly after charging to avoid operator idle fees.
+              </p>
+            )}
+          </div>
+        )
+      })()}
 
       {/* Adaptive Unified Action Bar (Concept A: Split-Pill) */}
       <div className="flex items-center gap-2 mt-2.5 relative">

@@ -105,6 +105,22 @@ export default function CarparkCard({
               Save ${carpark.savingsVsNearbyMall.toFixed(2)}
             </span>
           )}
+
+          {carpark.evCharging && carpark.evCharging.totalLots > 0 && (
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight border shadow-2xs tabular-nums",
+                carpark.evCharging.availableLots > 0
+                  ? "bg-teal-50 text-teal-700 border-teal-200/80"
+                  : "bg-amber-50 text-amber-700 border-amber-200/80",
+              )}
+            >
+              ⚡ {carpark.evCharging.availableLots}/{carpark.evCharging.totalLots} EV
+              {carpark.evCharging.maxPowerKw
+                ? ` • ${Math.round(carpark.evCharging.maxPowerKw)}kW${carpark.evCharging.hasFastDc ? " DC" : ""}`
+                : ""}
+            </span>
+          )}
         </div>
 
         {carpark.perEntryNudge && (

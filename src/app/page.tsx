@@ -111,6 +111,8 @@ function PanelHeader({ count }: { count: number }) {
   const setSortBy = useParkingStore((s) => s.setSortBy)
   const hideFull = useParkingStore((s) => s.hideFull)
   const setHideFull = useParkingStore((s) => s.setHideFull)
+  const evOnly = useParkingStore((s) => s.evOnly)
+  const setEvOnly = useParkingStore((s) => s.setEvOnly)
 
   const sortOptions: Array<{ label: string; value: "nearest" | "cheapest" | "most_lots" }> = [
     { label: "Nearest", value: "nearest" },
@@ -150,6 +152,18 @@ function PanelHeader({ count }: { count: number }) {
         ))}
         <button
           type="button"
+          onClick={() => setEvOnly(!evOnly)}
+          className={cn(
+            "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all active:scale-95 border",
+            evOnly
+              ? "bg-teal-600 text-white border-teal-600"
+              : "bg-white text-teal-700 border-teal-200/80 hover:bg-teal-50",
+          )}
+        >
+          ⚡ EV
+        </button>
+        <button
+          type="button"
           onClick={() => setHideFull(!hideFull)}
           className={cn(
             "shrink-0 ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all active:scale-95 border",
@@ -166,7 +180,7 @@ function PanelHeader({ count }: { count: number }) {
 }
 
 export default function Home() {
-  const { destination, error, selectedCarpark, carparks, favorites, sortBy, hideFull } =
+  const { destination, error, selectedCarpark, carparks, favorites, sortBy, hideFull, evOnly } =
     useParkingStore()
   const [drawerExpanded, setDrawerExpanded] = useState(false)
   const prevSelectedRef = useRef(selectedCarpark)
@@ -178,7 +192,7 @@ export default function Home() {
     prevSelectedRef.current = selectedCarpark
   }, [selectedCarpark])
 
-  const visibleCount = filterCarparks(carparks, { sortBy, hideFull }).length
+  const visibleCount = filterCarparks(carparks, { sortBy, hideFull, evOnly }).length
   const isPeek = !!selectedCarpark && !drawerExpanded
 
   return (

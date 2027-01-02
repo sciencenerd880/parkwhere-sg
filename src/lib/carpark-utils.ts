@@ -14,17 +14,20 @@ export const MAX_RESULTS = 10
 export interface FilterCarparksOptions {
   sortBy?: CarparkSortBy
   hideFull?: boolean
+  evOnly?: boolean
 }
 
 export function filterCarparks(
   carparks: CarparkWithDistance[],
   options: FilterCarparksOptions = {},
 ): CarparkWithDistance[] {
-  const { sortBy = "nearest", hideFull = false } = options
+  const { sortBy = "nearest", hideFull = false, evOnly = false } = options
 
-  let list = hideFull
-    ? carparks.filter((cp) => cp.lotsAvailable !== 0)
-    : [...carparks]
+  let list = carparks.filter((cp) => {
+    if (hideFull && cp.lotsAvailable === 0) return false
+    if (evOnly && (!cp.evCharging || cp.evCharging.totalLots === 0)) return false
+    return true
+  })
 
   if (sortBy === "cheapest") {
     list = list.sort((a, b) => {

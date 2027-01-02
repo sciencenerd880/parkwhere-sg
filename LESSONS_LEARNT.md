@@ -13,6 +13,20 @@
 > - **Lesson:**
 > ```
 
+## 2027-01-02 — Live EV Charging Availability & Decision Specs (LTA DataMall `EVCBatch`)
+
+- **Symptom:** EV car owners in Singapore had no visibility into whether a carpark had EV chargers, how many EV lots were currently free, charger speed (AC vs DC Fast kW), connector types (CCS2 / Type 2), operator networks, charging tariffs (`$/kWh`), or expected kWh added during their stay.
+- **Root Cause:** ParkWhere SG previously only queried LTA DataMall's `CarParkAvailabilityv2` feed (general car lots) without integrating LTA's islandwide `EVCBatch` EV charging telemetry.
+- **Fix:**
+  - Added `src/lib/ev-charging.ts` (`extractLtaEvBatchLink`, `normalizeEvBatchStations`, `attachEvChargingToCarparks`, `estimateEvChargeForStay`) with SSRF-whitelisted LTA S3 batch validation, handling LTA's `longtitude` field typo and nested `chargingPoints → plugTypes → evIds` live availability counts.
+  - Added rate-limited, 5-minute server-cached `/api/ev-charging` (`src/app/api/ev-charging/route.ts`) supporting `?lat=&lng=&radiusKm=` spatial filtering so clients only fetch nearby EV stations in parallel with LTA carpark availability (`src/hooks/useNearbyCarparks.ts`).
+  - Added `evOnly` filter state (`src/store/useParkingStore.ts`, `src/lib/carpark-utils.ts`), `⚡ EV` toggle pill (`src/app/page.tsx`, `src/components/carpark/CarparkList.tsx`), live `⚡ X/Y EV • kW` pills (`src/components/carpark/CarparkCard.tsx`), and a dedicated Cupertino **EV Charging** decision panel (`src/components/carpark/CarparkDetail.tsx`) showing live free/total EV lots, max speed (AC/DC kW), `$/kWh` tariff, operators, deck/hours, per-connector breakdown, and stay-based kWh/cost estimate + idle-fee reminder.
+  - Added 4 unit tests in `tests/unit/ev-charging.spec.ts`.
+- **Verification:** `npm run lint && npm run typecheck && npm test` passed (0 errors, 10 test files, 116/116 tests passed).
+- **Lesson:** Reuse the existing `LTA_ACCOUNT_KEY` with a 5-minute server-side cache and geospatial radius filter for `EVCBatch` so EV telemetry adds zero waterfall latency and minimal payload overhead; always whitelist LTA's S3 batch download host and handle the `longtitude` key spelling.
+
+---
+
 ## 2027-01-02 — SG Driver UX Sprint: Pricing Integrity, SGT/Day-of-Week, Per-Entry Nudges, Sort/Filter & Portaled Sheets
 
 - **Symptom:** Multi-persona live audit of `https://parkwhere-sg.vercel.app/` exposed 5 high-impact driver pain points: (1) unmapped LTA commercial malls (Wheelock Place, Tang Plaza, Hilton Orchard, Singapore Flyer) silently fell back to HDB `$0.60/30m` with fake green `Save $4.60` badges, and `0 lots` full carparks also showed `Save` badges; (2) browser UTC clock caused wrong time-of-day rates, no Weekday/Sat/Sun&PH toggle existed, and changing duration closed the open detail card & flashed skeletons; (3) CSS `transform` trapped `fixed inset-0` backdrops on `Choose Navigation App` and `Choose Walking App` on mobile (`390×844`), and popover state leaked across carparks; (4) no Sort (`Nearest/Cheapest/Most Lots`) or `Hide Full` controls; (5) duration bar occluded search autocomplete, `QUICK:` chips didn't trigger search, `Clear` left text stuck, mobile active pass pill clipped `Sign In`, and `user_events` logged `404`.
